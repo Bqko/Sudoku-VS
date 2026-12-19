@@ -1,0 +1,222 @@
+import { DurableObject } from "cloudflare:workers";
+import { makePuzzle } from "./sudoku.js";
+
+const TURN_MS = 30000;
+const GRACE_MS = 300; // small allowance for network delay
+const GIVENS = 30;    // number of pre-filled cells (medium)
+
+// Static files (public/) are served by Cloudflare automatically.
+// Only requests that don't match a file reach this Worker.
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const m = url.pathname.match(/^\/ws\/([A-Za-z0-9]{4,12})$/);
+    if (m) {
+      if (request.headers.get("Upgrade") !== "websocket") {
+        return new Response("Expected a WebSocket connection", { status: 426 });
+      }
+      const id = env.ROOM.idFromName(m[1].toUpperCase());
+      return env.ROOM.get(id).fetch(request);
+    }
+    return new Response("Not found", { status: 404 });
+  },
+};
+
+function cleanName(n) {
+  return String(n || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 14);
+}
+
+// One Room = one match between two players. The server is the referee:
+// it holds the solution, the timer and the scores.
+export class Room extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.players = [null, null]; // { token, name, ws }
+    this.slotOf = new Map();     // ws -> slot
+    this.phase = "waiting";      // waiting | playing | over
+    this.game = null;
+    this.over = null;
+    this.rematch = [false, false];
+    this.round = 0;
+    this.timer = null;
+  }
+
+  async fetch(request) {
+    const pair = new WebSocketPair();
+    const [client, server] = Object.values(pair);
+    server.accept();
+    server.addEventListener("message", (e) => this.onMessage(server, e.data));
+    server.addEventListener("close", () => this.onClose(server));
+    server.addEventListener("error", () => this.onClose(server));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  onMessage(ws, data) {
+    if (typeof data !== "string" || data.length > 300) return;
+    let m;
+    try { m = JSON.parse(data); } catch { return; }
+    if (!m || m.t === "ping") return;
+    if (m.t === "hello") return this.hello(ws, m);
+
+    const slot = this.slotOf.get(ws);
+    if (slot === undefined) return;
+
+    switch (m.t) {
+      case "sel": {
+        // Let the opponent see which cell you are looking at.
+        if (this.phase === "playing" && this.game.turn === slot && Number.isInteger(m.i) && m.i >= -1 && m.i < 81) {
+          this.sendTo(1 - slot, { t: "sel", i: m.i });
+        }
+        break;
+      }
+      case "move":
+        this.move(slot, m.i, m.n);
+        break;
+      case "leave":
+        if (this.phase === "playing") this.finish(slot, "left");
+        break;
+      case "rematch":
+        if (this.phase === "over") {
+          this.rematch[slot] = true;
+          if (this.rematch[0] && this.rematch[1]) this.startGame();
+          else this.broadcast();
+        }
+        break;
+    }
+  }
+
+  hello(ws, m) {
+    const token = String(m.token || "").slice(0, 64);
+    if (!token) return;
+    const name = cleanName(m.name);
+
+    let slot = this.players.findIndex((p) => p && p.token === token);
+    if (slot >= 0) {
+      // Same player coming back (page refresh or lost connection).
+      const p = this.players[slot];
+      if (p.ws && p.ws !== ws) {
+        this.slotOf.delete(p.ws);
+        try { p.ws.close(4000, "replaced"); } catch {}
+      }
+      p.ws = ws;
+      if (name) p.name = name;
+    } else {
+      slot = this.players.findIndex((p) => !p);
+      if (slot < 0) {
+        try { ws.send(JSON.stringify({ t: "full" })); ws.close(1000, "full"); } catch {}
+        return;
+      }
+      this.players[slot] = { token, name: name || `Player ${slot + 1}`, ws };
+    }
+    this.slotOf.set(ws, slot);
+
+    if (this.phase === "waiting" && this.players[0]?.ws && this.players[1]?.ws) this.startGame();
+    else this.broadcast();
+  }
+
+  onClose(ws) {
+    const slot = this.slotOf.get(ws);
+    this.slotOf.delete(ws);
+    if (slot === undefined) return;
+    const p = this.players[slot];
+    if (p && p.ws === ws) {
+      p.ws = null;
+      this.broadcast();
+    }
+  }
+
+  startGame() {
+    const { sol, puz } = makePuzzle(GIVENS);
+    this.game = {
+      sol,
+      board: puz.slice(),
+      given: puz.map((v) => v > 0),
+      owner: puz.map(() => -1),
+      scores: [0, 0],
+      turn: this.round % 2, // the starting player alternates each rematch
+      deadline: 0,
+      seq: 0,
+      last: null,
+    };
+    this.round++;
+    this.phase = "playing";
+    this.over = null;
+    this.rematch = [false, false];
+    this.beginTurn();
+  }
+
+  beginTurn() {
+    clearTimeout(this.timer);
+    const g = this.game;
+    g.seq++;
+    g.deadline = Date.now() + TURN_MS;
+    this.timer = setTimeout(() => this.finish(g.turn, "timeout"), TURN_MS + GRACE_MS);
+    this.broadcast();
+  }
+
+  move(slot, i, n) {
+    if (this.phase !== "playing" || this.game.turn !== slot) return;
+    if (!Number.isInteger(i) || i < 0 || i > 80) return;
+    if (!Number.isInteger(n) || n < 1 || n > 9) return;
+    const g = this.game;
+    if (g.board[i]) return;
+
+    if (g.sol[i] !== n) return this.finish(slot, "wrong");
+
+    const rem = Math.max(0, g.deadline - Date.now());
+    const pts = Math.round(10 + (90 * rem) / TURN_MS);
+    g.board[i] = n;
+    g.owner[i] = slot;
+    g.scores[slot] += pts;
+    g.last = { slot, pts };
+
+    if (g.board.every((v) => v)) return this.finish(-1, "solved");
+    g.turn = 1 - slot;
+    this.beginTurn();
+  }
+
+  finish(failer, why) {
+    clearTimeout(this.timer);
+    const s = this.game.scores;
+    let winner;
+    if (why === "left") winner = 1 - failer;
+    else winner = s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
+    this.phase = "over";
+    this.over = { failer, why, winner };
+    this.rematch = [false, false];
+    this.broadcast();
+  }
+
+  sendTo(slot, obj) {
+    const p = this.players[slot];
+    if (p && p.ws) { try { p.ws.send(JSON.stringify(obj)); } catch {} }
+  }
+
+  broadcast() {
+    for (let s = 0; s < 2; s++) {
+      const g = this.game;
+      const msg = {
+        t: "state",
+        you: s,
+        phase: this.phase,
+        names: this.players.map((p) => (p ? p.name : null)),
+        connected: this.players.map((p) => !!(p && p.ws)),
+        rematch: this.rematch,
+        over: this.over,
+        seq: g ? g.seq : 0,
+      };
+      if (g) {
+        Object.assign(msg, {
+          board: g.board,
+          given: g.given,
+          owner: g.owner,
+          scores: g.scores,
+          turn: g.turn,
+          last: g.last,
+          remaining: this.phase === "playing" ? Math.max(0, g.deadline - Date.now()) : 0,
+        });
+      }
+      this.sendTo(s, msg);
+    }
+  }
+}
