@@ -7,11 +7,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--same:#bfe3b4;--given:#1d1d1f}
+:root{--bw:520px;--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--same:#bfe3b4;--given:#1d1d1f}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#222226;--ink:#eeeeea;--mut:#9a98a0;--line:#44444c;--thick:#eeeeea;--p1:#ff8c5a;--p2:#5aa9ff;--sel:#5c4a14;--peer:#2b2b31;--same:#2f5a3a;--given:#eeeeea;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:#2c3b34 url("images/background.png") center/cover no-repeat fixed;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-main{width:100%;max-width:520px;padding:16px}
+main{width:100%;max-width:1080px;padding:16px}
 h1{font-family:"Press Start 2P",monospace;font-size:clamp(1.2rem,6vw,2rem);line-height:1.3;margin:8px 0 10px;text-align:center;color:#fff;text-shadow:0 4px 0 #1d1d1f,0 0 18px rgba(0,0,0,.6)}
 .sub{color:#eef3ee;text-shadow:0 1px 4px rgba(0,0,0,.8);text-align:center;margin:0 0 20px;font-size:.95rem}
 .card{background:var(--card);border-radius:14px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -21,6 +21,7 @@ button{font:inherit;cursor:pointer}
 .hidden{display:none!important}
 
 /* menu */
+.menu,#wait,#end{max-width:520px;margin-left:auto;margin-right:auto}
 .menu{display:flex;flex-direction:column;gap:20px;margin-top:4vh}
 #myName{padding:12px 14px;border-radius:12px;border:3px solid #1d1d1f;background:rgba(255,255,255,.92);color:#1d1d1f;font-size:1rem;text-align:center;width:100%}
 .mbtn{font-family:"Press Start 2P",monospace;font-size:clamp(1rem,4.8vw,1.35rem);padding:30px 16px;border-radius:14px;border:4px solid #1d1d1f;background:#f3e3a6;color:#2a2118;box-shadow:0 7px 0 #1d1d1f;text-transform:uppercase;line-height:1.4}
@@ -47,12 +48,24 @@ button{font:inherit;cursor:pointer}
 @keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
 
 /* game */
-.bar{display:flex;gap:8px;margin-bottom:10px}
-.pl{flex:1;padding:8px 10px;border-radius:10px;border:2px solid transparent;background:var(--card)}
-.pl .n{font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pl .s{font-size:1.4rem;font-weight:700}
-.pl.a{border-color:currentColor}
-#p0{color:var(--p1)}#p1{color:var(--p2)}
+.top{width:var(--bw);max-width:100%;margin:0 auto 10px}
+.arena{display:grid;grid-template-columns:minmax(0,240px) var(--bw) minmax(0,240px);gap:16px;justify-content:center;align-items:start}
+.center{min-width:0}
+.pbox{--pc:var(--p1);display:flex;flex-direction:column;height:calc(var(--bw) + 150px);background:var(--card);border-radius:14px;border-top:6px solid var(--pc);padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:box-shadow .2s}
+.pbox.p1{--pc:var(--p2)}
+.pbox.a{box-shadow:0 0 0 3px var(--pc),0 10px 26px rgba(0,0,0,.35)}
+.pcap{font-family:"Press Start 2P",monospace;font-size:.62rem;color:var(--pc);letter-spacing:.04em}
+.pname{font-weight:700;margin:8px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptotal{display:flex;align-items:center;gap:10px;font-family:"Press Start 2P",monospace;font-size:1.5rem;padding-bottom:10px;border-bottom:2px solid var(--line)}
+.pstar{color:#ffc400;text-shadow:0 2px 0 #9a6a00;display:inline-block}
+.plog{list-style:none;margin:8px 0 0;padding:0;flex:1;min-height:0;overflow-y:auto;font-size:.85rem;line-height:1.35}
+.plog li{padding:7px 2px;border-bottom:1px dashed var(--line)}
+.plog li b{color:#d99a00}
+.plog li .gs{color:#ffc400}
+.plog li.zero{color:var(--mut)}
+.plog:empty::before{content:"Waiting for the first move…";color:var(--mut);font-size:.8rem}
+.flystar{position:fixed;z-index:60;pointer-events:none;font-size:2rem;line-height:1;color:#ffc400;text-shadow:0 0 14px rgba(255,196,0,.95),0 2px 0 #9a6a00;will-change:transform,opacity}
+.flystar span{position:absolute;left:50%;top:100%;transform:translateX(-50%);font-size:.42em;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
 .timer{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:6px}
 #fill{height:100%;width:100%;background:var(--p1)}
 .info{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:10px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.85);color:#3a3935}
@@ -72,6 +85,8 @@ button{font:inherit;cursor:pointer}
 .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
 .pad button{padding:12px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:1.1rem;font-weight:600}
 .pad button:disabled{opacity:.35;cursor:not-allowed}
+.pad button.done{position:relative;color:var(--mut);text-decoration:line-through;background:var(--peer)}
+.pad button.done::after{content:"✓";position:absolute;top:1px;right:4px;font-size:.6rem;text-decoration:none;color:var(--p1)}
 .tools{display:flex;gap:8px;margin-top:8px}
 .tools button{flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-weight:600}
 .tools button.on{background:var(--ink);color:var(--bg)}
@@ -86,6 +101,17 @@ button{font:inherit;cursor:pointer}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
+@media (max-width:1099px){
+  :root{--bw:460px}
+  .arena{grid-template-columns:minmax(0,180px) var(--bw) minmax(0,180px)}
+}
+@media (max-width:899px){
+  :root{--bw:100%}
+  .arena{grid-template-columns:1fr 1fr;max-width:520px;margin:0 auto}
+  .center{grid-column:1/-1;grid-row:1}
+  .pbox{height:250px}
+  .top{max-width:520px}
+}
 </style>
 </head>
 <body>
@@ -125,17 +151,31 @@ button{font:inherit;cursor:pointer}
 </section>
 
 <section id="game" class="hidden">
-  <div class="bar">
-    <div class="pl a" id="p0"><div class="n" id="pn0"></div><div class="s" id="ps0">0</div></div>
-    <div class="pl" id="p1"><div class="n" id="pn1"></div><div class="s" id="ps1">0</div></div>
+  <div class="top">
+    <div class="timer"><div id="fill"></div></div>
+    <div class="info"><span id="turnTxt"></span><span id="secs"></span><span id="left"></span></div>
   </div>
-  <div class="timer"><div id="fill"></div></div>
-  <div class="info"><span id="turnTxt"></span><span id="secs"></span><span id="left"></span></div>
-  <div id="board"></div>
-  <div class="pad" id="pad"></div>
-  <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
-  <div class="msg" id="msg"></div>
-  <button class="ghost" id="leave">Resign</button>
+  <div class="arena">
+    <aside class="pbox p0" id="box0">
+      <div class="pcap">Player I</div>
+      <div class="pname" id="pn0"></div>
+      <div class="ptotal"><span class="pstar" id="star0">★</span><b id="ps0">0</b></div>
+      <ul class="plog" id="log0"></ul>
+    </aside>
+    <div class="center">
+      <div id="board"></div>
+      <div class="pad" id="pad"></div>
+      <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
+      <div class="msg" id="msg"></div>
+      <button class="ghost" id="leave">Resign</button>
+    </div>
+    <aside class="pbox p1" id="box1">
+      <div class="pcap">Player II</div>
+      <div class="pname" id="pn1"></div>
+      <div class="ptotal"><span class="pstar" id="star1">★</span><b id="ps1">0</b></div>
+      <ul class="plog" id="log1"></ul>
+    </aside>
+  </div>
 </section>
 
 <section id="end" class="card over hidden">
@@ -196,7 +236,7 @@ function connect(){
   };
 }
 function enterRoom(c,level){
-  code=c;S=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
+  code=c;S=null;sel=-1;oppSel=-1;pending=false;notesGid=null;resetAnim();
   botLevel=level||null;
   try{if(level)sessionStorage.setItem('sd_bot_'+c,level);else botLevel=sessionStorage.getItem('sd_bot_'+c)||null}catch(e){}
   history.replaceState(null,'','?room='+c);
@@ -207,7 +247,7 @@ function enterRoom(c,level){
 function leaveRoom(){
   closing=true;clearTimeout(rt);
   if(ws){try{ws.close()}catch(e){}}
-  ws=null;S=null;code=null;botLevel=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
+  ws=null;S=null;code=null;botLevel=null;sel=-1;oppSel=-1;pending=false;notesGid=null;resetAnim();
   history.replaceState(null,'',location.pathname);
   show('menu');
 }
@@ -225,12 +265,15 @@ function handle(m){
   if(m.gid!==undefined)syncNotes(m.gid);
   if(fresh)oppSel=-1;
   if(fresh&&S.phase==='playing')reportSel();
+  var anim=(S.phase==='playing'||S.phase==='over')&&S.log?syncLog():false;
+  // let the last star land before the result screen replaces the board
+  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},2400)}
   render();
 }
 function render(){
   if(!S)return;
   if(S.phase==='waiting'){show('wait');renderWait()}
-  else if(S.phase==='over'){show('end');renderEnd()}
+  else if(S.phase==='over'&&!holdEnd){show('end');renderEnd()}
   else{show('game');renderGame()}
 }
 
@@ -259,7 +302,10 @@ if(navigator.share){
 
 /* ---------- game ---------- */
 var pending=false,notesMode=false,notes=zeros(),notesGid=null;
+var shown=[0,0],logSeen=0,logGid=null,animTok=0,chain=Promise.resolve(),holdEnd=false;
+var canAnim=typeof Element.prototype.animate==='function'&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 function zeros(){return new Array(81).fill(0)}
+function stars(n){return n+(n===1?' star':' stars')}
 
 // Notes are private: they only live in this browser tab and are never sent to the server.
 function syncNotes(gid){
@@ -280,6 +326,8 @@ for(var n=1;n<=9;n++){(function(n){var b=document.createElement('button');b.text
 function isMyTurn(){return !!S&&S.phase==='playing'&&S.turn===S.you}
 function canMove(){return isMyTurn()&&!pending}
 function emptySel(){return !!S&&sel>=0&&!S.board[sel]}
+function digitCount(n){var c=0;if(S)for(var i=0;i<81;i++)if(S.board[i]===n)c++;return c}
+function digitDone(n){return digitCount(n)>=9}
 // Tell the opponent which empty cell I am about to fill (only on my own turn).
 function reportSel(){send({t:'sel',i:(isMyTurn()&&emptySel())?sel:-1})}
 
@@ -289,13 +337,13 @@ function onCell(e){
   reportSel();render();
 }
 function place(n){
-  if(!canMove()||!emptySel())return;
+  if(!canMove()||!emptySel()||digitDone(n))return;
   pending=true;
   send({t:'move',i:sel,n:n});
   render();
 }
 function toggleNote(n){
-  if(!emptySel())return;
+  if(!emptySel()||digitDone(n))return;
   notes[sel]^=(1<<n);saveNotes();render();
 }
 function enter(n){if(notesMode)toggleNote(n);else place(n)}
@@ -309,6 +357,104 @@ function clearNotes(){if(emptySel()&&notes[sel]){notes[sel]=0;saveNotes();render
 $('notesBtn').addEventListener('click',function(){setNotesMode(!notesMode)});
 $('clearN').addEventListener('click',clearNotes);
 
+/* ----- star log + animations ----- */
+function resetAnim(){
+  animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();
+  for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
+}
+function paintScore(p){$('ps'+p).textContent=shown[p]}
+function lineEl(e,n){
+  var li=document.createElement('li');
+  if(e.why==='ok'){li.className='ok';li.innerHTML='Turn '+n+': earned <b>'+stars(e.pts)+'</b> <span class="gs">★</span>'}
+  else{li.className='zero';li.textContent='Turn '+n+': '+(e.why==='wrong'?'wrong number':'ran out of time')+', 0 stars'}
+  return li;
+}
+function addLine(e,n,animate){
+  var ul=$('log'+e.slot),li=lineEl(e,n);
+  ul.appendChild(li);ul.scrollTop=ul.scrollHeight;
+  if(animate&&canAnim)li.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:260,easing:'cubic-bezier(.22,1,.36,1)'});
+}
+function rebuildLogs(log){
+  var c=[0,0];
+  for(var p=0;p<2;p++)$('log'+p).innerHTML='';
+  log.forEach(function(e){c[e.slot]++;addLine(e,c[e.slot],false)});
+}
+function pulseCell(i){
+  var c=boardEl.children[i];
+  if(canAnim&&c)c.animate([{boxShadow:'inset 0 0 0 40px rgba(255,200,0,.75)'},{boxShadow:'inset 0 0 0 0 rgba(255,200,0,0)'}],{duration:800,easing:'ease-out'});
+}
+function pulseBox(slot){
+  if(!canAnim)return;
+  $('box'+slot).animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:400,easing:'cubic-bezier(.34,1.56,.64,1)'});
+  $('star'+slot).animate([{transform:'scale(1) rotate(0deg)'},{transform:'scale(1.6) rotate(20deg)'},{transform:'scale(1) rotate(0deg)'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});
+}
+// A big yellow star pops out of the square, then glides to the player's box.
+// Easing: ease-out-back for the pop (overshoot), ease-in-out-cubic for the flight.
+function flyStar(i,slot,pts,done){
+  var cell=boardEl.children[i],tgt=$('star'+slot);
+  if(!canAnim||!cell||!tgt){done();return}
+  var a=cell.getBoundingClientRect(),b=tgt.getBoundingClientRect();
+  if(!b.width){done();return}
+  var sx=a.left+a.width/2,sy=a.top+a.height/2,dx=b.left+b.width/2-sx,dy=b.top+b.height/2-sy;
+  var el=document.createElement('div');el.className='flystar';
+  el.innerHTML='★<span>+'+pts+'</span>';
+  el.style.left=sx+'px';el.style.top=sy+'px';
+  document.body.appendChild(el);
+  function tf(x,y,sc,r){return 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+sc+') rotate('+r+'deg)'}
+  var anim=el.animate([
+    {offset:0,  transform:tf(0,0,.2,-40),  opacity:0,easing:'cubic-bezier(.34,1.56,.64,1)'},
+    {offset:.3, transform:tf(0,0,2.8,0),   opacity:1,easing:'linear'},
+    {offset:.4, transform:tf(0,0,2.8,0),   opacity:1,easing:'cubic-bezier(.65,0,.35,1)'},
+    {offset:1,  transform:tf(dx,dy,.6,360),opacity:1}
+  ],{duration:1300,fill:'forwards'});
+  var lab=el.querySelector('span');
+  if(lab)lab.animate([{opacity:1,offset:0},{opacity:1,offset:.4},{opacity:0,offset:.7},{opacity:0,offset:1}],{duration:1300,fill:'forwards'});
+  var gone=false;
+  function cleanup(){if(gone)return;gone=true;el.remove();done()}
+  anim.onfinish=cleanup;
+  setTimeout(cleanup,1700);
+}
+function countUp(slot,add){
+  var from=shown[slot],to=from+add,t0=performance.now(),dur=500;
+  function step(now){
+    var k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3); // ease-out-cubic
+    shown[slot]=Math.round(from+(to-from)*e);paintScore(slot);
+    if(k<1)requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+  setTimeout(function(){shown[slot]=Math.max(shown[slot],to);paintScore(slot)},dur+120);
+}
+function enqueue(log,k){
+  var tok=animTok,e=log[k],n=0;
+  for(var j=0;j<=k;j++)if(log[j].slot===e.slot)n++;
+  chain=chain.then(function(){return new Promise(function(res){
+    if(tok!==animTok){res();return}
+    var fin=false;function end(){if(!fin){fin=true;res()}}
+    setTimeout(end,1900);
+    if(e.why==='ok'){
+      pulseCell(e.i);
+      flyStar(e.i,e.slot,e.pts,function(){
+        if(tok!==animTok){end();return}
+        countUp(e.slot,e.pts);addLine(e,n,true);pulseBox(e.slot);end();
+      });
+    }else{addLine(e,n,true);end()}
+  })});
+}
+// Compare the server's turn history with what is already shown. Returns true if a star will fly.
+function syncLog(){
+  var log=S.log||[],n=log.length;
+  if(logGid!==S.gid||n<logSeen||n-logSeen>3){
+    animTok++;chain=Promise.resolve();
+    logGid=S.gid;logSeen=n;shown=S.scores.slice();
+    rebuildLogs(log);paintScore(0);paintScore(1);
+    return false;
+  }
+  var any=false;
+  for(var k=logSeen;k<n;k++){enqueue(log,k);if(log[k].why==='ok')any=true}
+  logSeen=n;
+  return any;
+}
+
 function notesHtml(m){
   var h='<div class="nts">';
   for(var d=1;d<=9;d++)h+='<span>'+(((m>>d)&1)?d:'')+'</span>';
@@ -316,9 +462,10 @@ function notesHtml(m){
 }
 function renderGame(){
   var you=S.you,opp=1-you,mine=isMyTurn(),cells=boardEl.children;
-  var sv=sel>=0?S.board[sel]:0,dirty=false;
+  var sv=sel>=0?S.board[sel]:0,dirty=false,cnt=[0,0,0,0,0,0,0,0,0,0];
   for(var i=0;i<81;i++){
     var el=cells[i],v=S.board[i],cl='c';
+    if(v)cnt[v]++;
     if(v&&notes[i]){notes[i]=0;dirty=true}
     var sig=v?'v'+v:(notes[i]?'n'+notes[i]:'');
     if(el._sig!==sig){
@@ -337,8 +484,8 @@ function renderGame(){
   if(dirty)saveNotes();
   for(var p=0;p<2;p++){
     $('pn'+p).textContent=S.names[p]+(p===you?' (you)':'');
-    $('ps'+p).textContent=S.scores[p];
-    $('p'+p).classList.toggle('a',S.turn===p);
+    paintScore(p);
+    $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
   }
   $('turnTxt').textContent=mine?'Your turn':S.names[S.turn]+'’s turn';
   $('turnTxt').style.color=S.turn?'var(--p2)':'var(--p1)';
@@ -346,7 +493,12 @@ function renderGame(){
   var empty=0;for(i=0;i<81;i++)if(!S.board[i])empty++;
   $('left').textContent=empty+' left';
   var ok=emptySel()&&(notesMode||canMove());
-  padBtns.forEach(function(b){b.disabled=!ok});
+  padBtns.forEach(function(b,k){
+    var done=cnt[k+1]>=9; // all nine of this number are on the board
+    b.classList.toggle('done',done);
+    b.title=done?'All nine '+(k+1)+'s are placed':'';
+    b.disabled=done||!ok;
+  });
   $('clearN').disabled=!(emptySel()&&notes[sel]);
 
   var t='';
@@ -354,9 +506,9 @@ function renderGame(){
   else{
     if(S.last){
       var who=S.last.slot===you?'You':S.names[S.last.slot];
-      t=S.last.why==='ok'?who+' scored +'+S.last.pts+'. '
-        :S.last.why==='wrong'?who+' entered a wrong number (0 points). '
-        :who+' ran out of time (0 points). ';
+      t=S.last.why==='ok'?who+' earned '+stars(S.last.pts)+'. '
+        :S.last.why==='wrong'?who+' entered a wrong number (0 stars). '
+        :who+' ran out of time (0 stars). ';
     }
     t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'…';
   }
@@ -394,7 +546,7 @@ function renderEnd(){
   var you=S.you,o=S.over,sc=S.scores;
   $('endTitle').textContent=o.why==='solved'?'Puzzle solved!':'Game over';
   $('endWin').textContent=o.winner<0?'It’s a draw':(o.winner===you?'You win!':'You lose');
-  $('endScore').textContent=S.names[0]+' '+sc[0]+' – '+sc[1]+' '+S.names[1];
+  $('endScore').textContent=S.names[0]+' '+sc[0]+' ★ – '+sc[1]+' ★ '+S.names[1];
   var t;
   if(o.why==='solved')t='The board was completed.';
   else{

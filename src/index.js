@@ -156,6 +156,7 @@ export class Room extends DurableObject {
       deadline: 0,
       seq: 0,
       last: null,
+      log: [], // every turn so far: { slot, pts, why, i }
     };
     this.round++;
     this.misses = [0, 0];
@@ -208,7 +209,8 @@ export class Room extends DurableObject {
   // A wrong number or a timeout: 0 points, and it is the other player's turn.
   pass(slot, why) {
     const g = this.game;
-    g.last = { slot, pts: 0, why };
+    g.last = { slot, pts: 0, why, i: -1 };
+    g.log.push(g.last);
     if (why === "timeout") {
       this.misses[slot]++;
       if (this.misses[slot] >= MAX_MISSES) return this.finish(slot, "afk");
@@ -233,7 +235,8 @@ export class Room extends DurableObject {
     g.board[i] = n;
     g.owner[i] = slot;
     g.scores[slot] += pts;
-    g.last = { slot, pts, why: "ok" };
+    g.last = { slot, pts, why: "ok", i };
+    g.log.push(g.last);
     this.misses[slot] = 0;
 
     if (g.board.every((v) => v)) return this.finish(-1, "solved");
@@ -283,6 +286,7 @@ export class Room extends DurableObject {
           scores: g.scores,
           turn: g.turn,
           last: g.last,
+          log: g.log,
           remaining: this.phase === "playing" ? Math.max(0, g.deadline - Date.now()) : 0,
         });
       }
