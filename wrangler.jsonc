@@ -3,7 +3,7 @@
   "main": "src/index.js",
   "compatibility_date": "2025-06-01",
   "assets": { "directory": "./public" },
-  "dusrable_objects": {
+  "durable_objects": {
     "bindings": [{ "name": "ROOM", "class_name": "Room" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
