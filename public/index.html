@@ -7,8 +7,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--given:#1d1d1f}
-@media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#222226;--ink:#eeeeea;--mut:#9a98a0;--line:#44444c;--thick:#eeeeea;--p1:#ff8c5a;--p2:#5aa9ff;--sel:#5c4a14;--peer:#2b2b31;--given:#eeeeea;color-scheme:dark}}
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--same:#bfe3b4;--given:#1d1d1f}
+@media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#222226;--ink:#eeeeea;--mut:#9a98a0;--line:#44444c;--thick:#eeeeea;--p1:#ff8c5a;--p2:#5aa9ff;--sel:#5c4a14;--peer:#2b2b31;--same:#2f5a3a;--given:#eeeeea;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:#2c3b34 url("images/background.png") center/cover no-repeat fixed;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 main{width:100%;max-width:520px;padding:16px}
@@ -62,11 +62,18 @@ button{font:inherit;cursor:pointer}
 .c.g{color:var(--given);font-weight:700}
 .c.peer{background:var(--peer)}
 .c.sel{background:var(--sel)}
+.c.same{background:var(--same)}
+.nts{display:grid;grid-template-columns:repeat(3,1fr);width:100%;height:100%;font-size:clamp(.5rem,2.3vw,.72rem);line-height:1;color:var(--mut);font-weight:400}
+.nts span{display:flex;align-items:center;justify-content:center}
 .c.o0{color:var(--p1)}.c.o1{color:var(--p2)}
 .c.os0{box-shadow:inset 0 0 0 3px var(--p1)}.c.os1{box-shadow:inset 0 0 0 3px var(--p2)}
 .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
 .pad button{padding:12px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:1.1rem;font-weight:600}
 .pad button:disabled{opacity:.35;cursor:not-allowed}
+.tools{display:flex;gap:8px;margin-top:8px}
+.tools button{flex:1;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-weight:600}
+.tools button.on{background:var(--ink);color:var(--bg)}
+.tools button:disabled{opacity:.35;cursor:not-allowed}
 .msg{text-align:center;min-height:2.4em;margin-top:8px;font-size:.9rem;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.85);color:#3a3935}
 #game .ghost{background:rgba(255,255,255,.85);color:#3a3935}
 
@@ -111,8 +118,9 @@ button{font:inherit;cursor:pointer}
   <div class="info"><span id="turnTxt"></span><span id="secs"></span><span id="left"></span></div>
   <div id="board"></div>
   <div class="pad" id="pad"></div>
+  <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
   <div class="msg" id="msg"></div>
-  <button class="ghost" id="leave">Leave game</button>
+  <button class="ghost" id="leave">Resign</button>
 </section>
 
 <section id="end" class="card over hidden">
@@ -173,7 +181,7 @@ function connect(){
   };
 }
 function enterRoom(c){
-  code=c;S=null;sel=-1;oppSel=-1;
+  code=c;S=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
   history.replaceState(null,'','?room='+c);
   $('waitTitle').textContent='Connecting…';$('waitStatus').textContent='';
   $('hostBox').classList.add('hidden');
@@ -182,7 +190,7 @@ function enterRoom(c){
 function leaveRoom(){
   closing=true;clearTimeout(rt);
   if(ws){try{ws.close()}catch(e){}}
-  ws=null;S=null;code=null;sel=-1;oppSel=-1;
+  ws=null;S=null;code=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
   history.replaceState(null,'',location.pathname);
   show('menu');
 }
@@ -196,7 +204,10 @@ function handle(m){
   var fresh=!S||S.seq!==m.seq||S.phase!==m.phase;
   m.at=performance.now()+(m.remaining||0);
   S=m;
-  if(fresh){sel=-1;oppSel=-1}
+  pending=false;
+  if(m.gid!==undefined)syncNotes(m.gid);
+  if(fresh)oppSel=-1;
+  if(fresh&&S.phase==='playing')reportSel();
   render();
 }
 function render(){
@@ -230,36 +241,83 @@ if(navigator.share){
 }else{$('share').classList.add('hidden')}
 
 /* ---------- game ---------- */
+var pending=false,notesMode=false,notes=zeros(),notesGid=null;
+function zeros(){return new Array(81).fill(0)}
+
+// Notes are private: they only live in this browser tab and are never sent to the server.
+function syncNotes(gid){
+  if(gid===notesGid)return;
+  notesGid=gid;notes=zeros();sel=-1;
+  try{
+    var st=JSON.parse(sessionStorage.getItem('sd_notes_'+code)||'null');
+    if(st&&st.gid===gid&&Array.isArray(st.n)&&st.n.length===81)notes=st.n;
+  }catch(e){}
+}
+function saveNotes(){try{sessionStorage.setItem('sd_notes_'+code,JSON.stringify({gid:notesGid,n:notes}))}catch(e){}}
+
 var boardEl=$('board');
 for(var i=0;i<81;i++){var d=document.createElement('div');d.className='c';d.dataset.i=i;d.addEventListener('click',onCell);boardEl.appendChild(d)}
 var padEl=$('pad'),padBtns=[];
-for(var n=1;n<=9;n++){(function(n){var b=document.createElement('button');b.textContent=n;b.addEventListener('click',function(){place(n)});padEl.appendChild(b);padBtns.push(b)})(n)}
+for(var n=1;n<=9;n++){(function(n){var b=document.createElement('button');b.textContent=n;b.addEventListener('click',function(){enter(n)});padEl.appendChild(b);padBtns.push(b)})(n)}
 
-function myTurn(){return S&&S.phase==='playing'&&S.turn===S.you}
+function isMyTurn(){return !!S&&S.phase==='playing'&&S.turn===S.you}
+function canMove(){return isMyTurn()&&!pending}
+function emptySel(){return !!S&&sel>=0&&!S.board[sel]}
+// Tell the opponent which empty cell I am about to fill (only on my own turn).
+function reportSel(){send({t:'sel',i:(isMyTurn()&&emptySel())?sel:-1})}
+
 function onCell(e){
-  if(!myTurn())return;
-  var i=+e.currentTarget.dataset.i;
-  if(S.given[i]||S.board[i])return;
-  sel=i;send({t:'sel',i:i});render();
+  if(!S||S.phase!=='playing')return;
+  sel=+e.currentTarget.dataset.i;
+  reportSel();render();
 }
 function place(n){
-  if(!myTurn()||sel<0)return;
+  if(!canMove()||!emptySel())return;
+  pending=true;
   send({t:'move',i:sel,n:n});
-  sel=-1;render();
+  render();
+}
+function toggleNote(n){
+  if(!emptySel())return;
+  notes[sel]^=(1<<n);saveNotes();render();
+}
+function enter(n){if(notesMode)toggleNote(n);else place(n)}
+function setNotesMode(on){
+  notesMode=on;
+  var b=$('notesBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+  b.textContent='✏️ Notes: '+(on?'on':'off');
+  render();
+}
+function clearNotes(){if(emptySel()&&notes[sel]){notes[sel]=0;saveNotes();render()}}
+$('notesBtn').addEventListener('click',function(){setNotesMode(!notesMode)});
+$('clearN').addEventListener('click',clearNotes);
+
+function notesHtml(m){
+  var h='<div class="nts">';
+  for(var d=1;d<=9;d++)h+='<span>'+(((m>>d)&1)?d:'')+'</span>';
+  return h+'</div>';
 }
 function renderGame(){
-  var you=S.you,opp=1-you,mine=myTurn(),cells=boardEl.children;
+  var you=S.you,opp=1-you,mine=isMyTurn(),cells=boardEl.children;
+  var sv=sel>=0?S.board[sel]:0,dirty=false;
   for(var i=0;i<81;i++){
     var el=cells[i],v=S.board[i],cl='c';
-    el.textContent=v||'';
+    if(v&&notes[i]){notes[i]=0;dirty=true}
+    var sig=v?'v'+v:(notes[i]?'n'+notes[i]:'');
+    if(el._sig!==sig){
+      el._sig=sig;
+      if(v)el.textContent=v;else if(notes[i])el.innerHTML=notesHtml(notes[i]);else el.textContent='';
+    }
     if(S.given[i])cl+=' g';else if(S.owner[i]>=0)cl+=' o'+S.owner[i];
     if(sel>=0){
       if(i===sel)cl+=' sel';
-      else if(Math.floor(i/9)===Math.floor(sel/9)||i%9===sel%9||(Math.floor(i/27)===Math.floor(sel/27)&&Math.floor((i%9)/3)===Math.floor((sel%9)/3)))cl+=' peer';
+      else if(sv&&v===sv)cl+=' same'; // other copies of the clicked number (their own lines are NOT shown)
+      else if(Math.floor(i/9)===Math.floor(sel/9)||i%9===sel%9||(Math.floor(i/27)===Math.floor(sel/27)&&Math.floor((i%9)/3)===Math.floor((sel%9)/3)))cl+=' peer'; // row, column and box of the clicked cell only
     }
     if(!mine&&oppSel===i)cl+=' os'+S.turn;
     el.className=cl;
   }
+  if(dirty)saveNotes();
   for(var p=0;p<2;p++){
     $('pn'+p).textContent=S.names[p]+(p===you?' (you)':'');
     $('ps'+p).textContent=S.scores[p];
@@ -270,12 +328,19 @@ function renderGame(){
   $('fill').style.background=S.turn?'var(--p2)':'var(--p1)';
   var empty=0;for(i=0;i<81;i++)if(!S.board[i])empty++;
   $('left').textContent=empty+' left';
-  padBtns.forEach(function(b){b.disabled=!(mine&&sel>=0)});
+  var ok=emptySel()&&(notesMode||canMove());
+  padBtns.forEach(function(b){b.disabled=!ok});
+  $('clearN').disabled=!(emptySel()&&notes[sel]);
 
   var t='';
   if(!S.connected[opp])t='Opponent disconnected. Waiting for them to reconnect…';
   else{
-    if(S.last)t=(S.last.slot===you?'You':S.names[S.last.slot])+' scored +'+S.last.pts+'. ';
+    if(S.last){
+      var who=S.last.slot===you?'You':S.names[S.last.slot];
+      t=S.last.why==='ok'?who+' scored +'+S.last.pts+'. '
+        :S.last.why==='wrong'?who+' entered a wrong number (0 points). '
+        :who+' ran out of time (0 points). ';
+    }
     t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'…';
   }
   $('msg').textContent=t;
@@ -290,19 +355,21 @@ function tick(){
 setInterval(tick,100);
 
 document.addEventListener('keydown',function(e){
-  if(!myTurn())return;
-  if(e.key>='1'&&e.key<='9'){place(+e.key);return}
+  if(!S||S.phase!=='playing'||e.target.tagName==='INPUT')return;
+  if(e.key>='1'&&e.key<='9'){enter(+e.key);return}
+  if(e.key==='n'||e.key==='N'){setNotesMode(!notesMode);return}
   if(sel<0)return;
+  if(e.key==='Backspace'||e.key==='Delete'){clearNotes();return}
   var d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[e.key];
   if(d){
     var j=sel+d;
-    if(j>=0&&j<81&&!(d===-1&&sel%9===0)&&!(d===1&&sel%9===8)){sel=j;send({t:'sel',i:j});render()}
+    if(j>=0&&j<81&&!(d===-1&&sel%9===0)&&!(d===1&&sel%9===8)){sel=j;reportSel();render()}
     e.preventDefault();
   }
 });
 
 $('leave').addEventListener('click',function(){
-  if(confirm('Leave the game? You will forfeit the match.')){send({t:'leave'});leaveRoom()}
+  if(confirm('Resign? You will lose the match.'))send({t:'resign'});
 });
 
 /* ---------- end screen ---------- */
@@ -315,7 +382,7 @@ function renderEnd(){
   if(o.why==='solved')t='The board was completed.';
   else{
     var me=o.failer===you,who=me?'You':S.names[o.failer];
-    t=o.why==='timeout'?who+' ran out of time.':o.why==='wrong'?who+' entered a wrong number.':who+' left the game.';
+    t=o.why==='afk'?who+' stopped responding.':who+' resigned.';
   }
   $('endWhy').textContent=t;
   var rb=$('rematch');

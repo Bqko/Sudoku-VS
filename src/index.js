@@ -4,6 +4,7 @@ import { makePuzzle } from "./sudoku.js";
 const TURN_MS = 30000;
 const GRACE_MS = 300; // small allowance for network delay
 const GIVENS = 30;    // number of pre-filled cells (medium)
+const MAX_MISSES = 3; // consecutive missed turns before a silent player is treated as gone
 
 // Static files (public/) are served by Cloudflare automatically.
 // Only requests that don't match a file reach this Worker.
@@ -39,6 +40,7 @@ export class Room extends DurableObject {
     this.rematch = [false, false];
     this.round = 0;
     this.timer = null;
+    this.misses = [0, 0];        // consecutive timeouts per player
   }
 
   async fetch(request) {
@@ -72,8 +74,8 @@ export class Room extends DurableObject {
       case "move":
         this.move(slot, m.i, m.n);
         break;
-      case "leave":
-        if (this.phase === "playing") this.finish(slot, "left");
+      case "resign":
+        if (this.phase === "playing") this.finish(slot, "resigned");
         break;
       case "rematch":
         if (this.phase === "over") {
@@ -100,6 +102,7 @@ export class Room extends DurableObject {
       }
       p.ws = ws;
       if (name) p.name = name;
+      this.misses[slot] = 0;
     } else {
       slot = this.players.findIndex((p) => !p);
       if (slot < 0) {
@@ -111,6 +114,7 @@ export class Room extends DurableObject {
     this.slotOf.set(ws, slot);
 
     if (this.phase === "waiting" && this.players[0]?.ws && this.players[1]?.ws) this.startGame();
+    else if (this.phase === "playing" && !this.timer) this.beginTurn(); // resume a paused game
     else this.broadcast();
   }
 
@@ -139,19 +143,45 @@ export class Room extends DurableObject {
       last: null,
     };
     this.round++;
+    this.misses = [0, 0];
     this.phase = "playing";
     this.over = null;
     this.rematch = [false, false];
     this.beginTurn();
   }
 
+  anyConnected() {
+    return this.players.some((p) => p && p.ws);
+  }
+
   beginTurn() {
     clearTimeout(this.timer);
+    this.timer = null;
     const g = this.game;
     g.seq++;
     g.deadline = Date.now() + TURN_MS;
-    this.timer = setTimeout(() => this.finish(g.turn, "timeout"), TURN_MS + GRACE_MS);
+    // If both players are gone, pause instead of passing turns forever.
+    if (this.anyConnected()) {
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        this.pass(g.turn, "timeout");
+      }, TURN_MS + GRACE_MS);
+    }
     this.broadcast();
+  }
+
+  // A wrong number or a timeout: 0 points, and it is the other player's turn.
+  pass(slot, why) {
+    const g = this.game;
+    g.last = { slot, pts: 0, why };
+    if (why === "timeout") {
+      this.misses[slot]++;
+      if (this.misses[slot] >= MAX_MISSES) return this.finish(slot, "afk");
+    } else {
+      this.misses[slot] = 0;
+    }
+    g.turn = 1 - slot;
+    this.beginTurn();
   }
 
   move(slot, i, n) {
@@ -161,14 +191,15 @@ export class Room extends DurableObject {
     const g = this.game;
     if (g.board[i]) return;
 
-    if (g.sol[i] !== n) return this.finish(slot, "wrong");
+    if (g.sol[i] !== n) return this.pass(slot, "wrong");
 
     const rem = Math.max(0, g.deadline - Date.now());
     const pts = Math.round(10 + (90 * rem) / TURN_MS);
     g.board[i] = n;
     g.owner[i] = slot;
     g.scores[slot] += pts;
-    g.last = { slot, pts };
+    g.last = { slot, pts, why: "ok" };
+    this.misses[slot] = 0;
 
     if (g.board.every((v) => v)) return this.finish(-1, "solved");
     g.turn = 1 - slot;
@@ -177,9 +208,10 @@ export class Room extends DurableObject {
 
   finish(failer, why) {
     clearTimeout(this.timer);
+    this.timer = null;
     const s = this.game.scores;
     let winner;
-    if (why === "left") winner = 1 - failer;
+    if (why === "resigned" || why === "afk") winner = 1 - failer;
     else winner = s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
     this.phase = "over";
     this.over = { failer, why, winner };
@@ -207,6 +239,7 @@ export class Room extends DurableObject {
       };
       if (g) {
         Object.assign(msg, {
+          gid: this.round,
           board: g.board,
           given: g.given,
           owner: g.owner,
