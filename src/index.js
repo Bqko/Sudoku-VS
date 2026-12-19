@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { makePuzzle } from "./sudoku.js";
+import { BOTS, botChoose } from "./bot.js";
 
 const TURN_MS = 30000;
 const GRACE_MS = 300; // small allowance for network delay
@@ -41,6 +42,8 @@ export class Room extends DurableObject {
     this.round = 0;
     this.timer = null;
     this.misses = [0, 0];        // consecutive timeouts per player
+    this.bot = null;             // { level } when the opponent is the computer
+    this.botTimers = [];
   }
 
   async fetch(request) {
@@ -110,10 +113,16 @@ export class Room extends DurableObject {
         return;
       }
       this.players[slot] = { token, name: name || `Player ${slot + 1}`, ws };
+      // A brand-new room can be created as a game against the computer.
+      if (slot === 0 && !this.players[1] && this.phase === "waiting" && BOTS[m.bot]) {
+        this.bot = { level: m.bot };
+        this.players[1] = { token: "bot-" + crypto.randomUUID(), name: BOTS[m.bot].name, ws: null, bot: true };
+      }
     }
     this.slotOf.set(ws, slot);
 
-    if (this.phase === "waiting" && this.players[0]?.ws && this.players[1]?.ws) this.startGame();
+    const ready = (p) => p && (p.ws || p.bot);
+    if (this.phase === "waiting" && ready(this.players[0]) && ready(this.players[1])) this.startGame();
     else if (this.phase === "playing" && !this.timer) this.beginTurn(); // resume a paused game
     else this.broadcast();
   }
@@ -125,6 +134,12 @@ export class Room extends DurableObject {
     const p = this.players[slot];
     if (p && p.ws === ws) {
       p.ws = null;
+      // Against the computer, pause everything while the human is away.
+      if (this.bot && this.phase === "playing" && !this.anyConnected()) {
+        clearTimeout(this.timer);
+        this.timer = null;
+        this.clearBot();
+      }
       this.broadcast();
     }
   }
@@ -157,6 +172,7 @@ export class Room extends DurableObject {
   beginTurn() {
     clearTimeout(this.timer);
     this.timer = null;
+    this.clearBot();
     const g = this.game;
     g.seq++;
     g.deadline = Date.now() + TURN_MS;
@@ -166,8 +182,27 @@ export class Room extends DurableObject {
         this.timer = null;
         this.pass(g.turn, "timeout");
       }, TURN_MS + GRACE_MS);
+      if (this.bot && g.turn === 1) this.scheduleBot();
     }
     this.broadcast();
+  }
+
+  clearBot() {
+    this.botTimers.forEach(clearTimeout);
+    this.botTimers = [];
+  }
+
+  // The bot picks its cell now, "looks" at it for a while, then answers.
+  scheduleBot() {
+    const g = this.game;
+    const cfg = BOTS[this.bot.level];
+    const choice = botChoose(this.bot.level, g.board);
+    if (!choice) return;
+    const delay = cfg.min + Math.random() * (cfg.max - cfg.min);
+    this.botTimers.push(setTimeout(() => this.sendTo(0, { t: "sel", i: choice.i }), delay * 0.35));
+    this.botTimers.push(setTimeout(() => {
+      if (this.phase === "playing" && this.game === g && g.turn === 1) this.move(1, choice.i, choice.n);
+    }, delay));
   }
 
   // A wrong number or a timeout: 0 points, and it is the other player's turn.
@@ -209,6 +244,7 @@ export class Room extends DurableObject {
   finish(failer, why) {
     clearTimeout(this.timer);
     this.timer = null;
+    this.clearBot();
     const s = this.game.scores;
     let winner;
     if (why === "resigned" || why === "afk") winner = 1 - failer;
@@ -216,6 +252,7 @@ export class Room extends DurableObject {
     this.phase = "over";
     this.over = { failer, why, winner };
     this.rematch = [false, false];
+    if (this.bot) this.rematch[1] = true; // the bot always accepts a rematch
     this.broadcast();
   }
 
@@ -232,7 +269,7 @@ export class Room extends DurableObject {
         you: s,
         phase: this.phase,
         names: this.players.map((p) => (p ? p.name : null)),
-        connected: this.players.map((p) => !!(p && p.ws)),
+        connected: this.players.map((p) => !!(p && (p.ws || p.bot))),
         rematch: this.rematch,
         over: this.over,
         seq: g ? g.seq : 0,

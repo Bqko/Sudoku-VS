@@ -21,10 +21,12 @@ button{font:inherit;cursor:pointer}
 .hidden{display:none!important}
 
 /* menu */
-#menu{display:flex;flex-direction:column;gap:20px;margin-top:4vh}
+.menu{display:flex;flex-direction:column;gap:20px;margin-top:4vh}
 #myName{padding:12px 14px;border-radius:12px;border:3px solid #1d1d1f;background:rgba(255,255,255,.92);color:#1d1d1f;font-size:1rem;text-align:center;width:100%}
 .mbtn{font-family:"Press Start 2P",monospace;font-size:clamp(1rem,4.8vw,1.35rem);padding:30px 16px;border-radius:14px;border:4px solid #1d1d1f;background:#f3e3a6;color:#2a2118;box-shadow:0 7px 0 #1d1d1f;text-transform:uppercase;line-height:1.4}
-.mbtn.friend{background:#8fd16b}
+.mbtn.friend,.mbtn.easy{background:#8fd16b}
+.mbtn.bot{background:#9ec9f0}
+.mback{padding:12px;border-radius:12px;border:3px solid #1d1d1f;background:rgba(255,255,255,.92);color:#1d1d1f;font-weight:700;font-size:1rem}
 .mbtn:hover:not(:disabled){filter:brightness(1.08)}
 .mbtn:active:not(:disabled){transform:translateY(5px);box-shadow:0 2px 0 #1d1d1f}
 .mbtn:disabled{background:#8d908e;color:#555857;border-color:#454846;box-shadow:0 7px 0 #454846;cursor:not-allowed}
@@ -91,11 +93,24 @@ button{font:inherit;cursor:pointer}
 <h1>Sudoku Duel</h1>
 <p class="sub">One board. Two players. 30 seconds a move.</p>
 
-<section id="menu">
+<section id="menu" class="menu">
   <input type="text" id="myName" maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off">
-  <button class="mbtn" id="play" disabled aria-disabled="true">Play<small>Coming soon</small></button>
+  <button class="mbtn" id="play">Play</button>
   <button class="mbtn friend" id="friend">VS Friend</button>
   <button class="mbtn" id="custom" disabled aria-disabled="true">Customization<small>Coming soon</small></button>
+</section>
+
+<section id="playMenu" class="menu hidden">
+  <button class="mbtn bot" id="vsBot">VS Bot</button>
+  <button class="mbtn" id="lobby" disabled aria-disabled="true">Find Lobby<small>Coming soon</small></button>
+  <button class="mback" id="playBack">← Back</button>
+</section>
+
+<section id="botMenu" class="menu hidden">
+  <button class="mbtn easy" id="botEasy">Easy</button>
+  <button class="mbtn" id="botMedium">Medium</button>
+  <button class="mbtn" id="botHard" disabled aria-disabled="true">Hard<small>Coming soon</small></button>
+  <button class="mback" id="botBack">← Back</button>
 </section>
 
 <section id="wait" class="card hidden">
@@ -153,7 +168,7 @@ nameIn.addEventListener('input',function(){try{localStorage.setItem('sd_name',na
 function myName(){return nameIn.value.trim()}
 
 /* ---------- helpers ---------- */
-function show(id){['menu','wait','game','end'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)})}
+function show(id){['menu','playMenu','botMenu','wait','game','end'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)})}
 var toastT;
 function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on')},2200)}
 function genCode(){
@@ -162,7 +177,7 @@ function genCode(){
 }
 
 /* ---------- connection ---------- */
-var ws=null,code=null,retry=0,closing=true,rt=null;
+var ws=null,code=null,botLevel=null,retry=0,closing=true,rt=null;
 var S=null,sel=-1,oppSel=-1;
 
 function wsUrl(){return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+code}
@@ -172,7 +187,7 @@ function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
 function connect(){
   clearTimeout(rt);closing=false;
   var sock=new WebSocket(wsUrl());ws=sock;
-  sock.onopen=function(){retry=0;send({t:'hello',token:token,name:myName()})};
+  sock.onopen=function(){retry=0;send({t:'hello',token:token,name:myName(),bot:botLevel||undefined})};
   sock.onmessage=function(e){var m;try{m=JSON.parse(e.data)}catch(x){return}handle(m)};
   sock.onclose=function(){
     if(closing||ws!==sock)return;
@@ -180,17 +195,19 @@ function connect(){
     rt=setTimeout(connect,Math.min(1000*Math.pow(2,retry++),8000));
   };
 }
-function enterRoom(c){
+function enterRoom(c,level){
   code=c;S=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
+  botLevel=level||null;
+  try{if(level)sessionStorage.setItem('sd_bot_'+c,level);else botLevel=sessionStorage.getItem('sd_bot_'+c)||null}catch(e){}
   history.replaceState(null,'','?room='+c);
-  $('waitTitle').textContent='Connecting…';$('waitStatus').textContent='';
+  $('waitTitle').textContent=botLevel?'Starting game…':'Connecting…';$('waitStatus').textContent='';
   $('hostBox').classList.add('hidden');
   show('wait');connect();
 }
 function leaveRoom(){
   closing=true;clearTimeout(rt);
   if(ws){try{ws.close()}catch(e){}}
-  ws=null;S=null;code=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
+  ws=null;S=null;code=null;botLevel=null;sel=-1;oppSel=-1;pending=false;notesGid=null;
   history.replaceState(null,'',location.pathname);
   show('menu');
 }
@@ -395,6 +412,12 @@ $('toMenu').addEventListener('click',leaveRoom);
 
 /* ---------- menu ---------- */
 $('friend').addEventListener('click',function(){enterRoom(genCode())});
+$('play').addEventListener('click',function(){show('playMenu')});
+$('playBack').addEventListener('click',function(){show('menu')});
+$('vsBot').addEventListener('click',function(){show('botMenu')});
+$('botBack').addEventListener('click',function(){show('playMenu')});
+$('botEasy').addEventListener('click',function(){enterRoom(genCode(),'easy')});
+$('botMedium').addEventListener('click',function(){enterRoom(genCode(),'medium')});
 $('cancel').addEventListener('click',leaveRoom);
 
 /* ---------- start: opened through an invite link? ---------- */

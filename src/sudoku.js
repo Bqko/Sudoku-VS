@@ -8,7 +8,7 @@ function shuffle(a) {
   return a;
 }
 
-function cands(g, i) {
+export function cands(g, i) {
   const r = Math.floor(i / 9), c = i % 9, used = new Set();
   for (let k = 0; k < 9; k++) { used.add(g[r * 9 + k]); used.add(g[k * 9 + c]); }
   const br = r - (r % 3), bc = c - (c % 3);
