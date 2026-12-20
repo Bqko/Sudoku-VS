@@ -87,6 +87,7 @@ button{font:inherit;cursor:pointer}
 .pad{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:12px}
 .pad button{padding:12px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font-size:1.1rem;font-weight:600}
 .pad button:disabled{opacity:.35;cursor:not-allowed}
+.pad.notes button{border-style:dashed;font-weight:500}
 .pad button.done{position:relative;color:var(--mut);text-decoration:line-through;background:var(--peer)}
 .pad button.done::after{content:"✓";position:absolute;top:1px;right:4px;font-size:.6rem;text-decoration:none;color:var(--p1)}
 .tools{display:flex;gap:8px;margin-top:8px}
@@ -265,6 +266,7 @@ function handle(m){
   S=m;
   pending=false;
   if(m.gid!==undefined)syncNotes(m.gid);
+  if(m.board)pruneNotes();
   if(fresh)oppSel=-1;
   if(fresh&&S.phase==='playing')reportSel();
   var anim=(S.phase==='playing'||S.phase==='over')&&S.log?syncLog():false;
@@ -303,7 +305,7 @@ if(navigator.share){
 }else{$('share').classList.add('hidden')}
 
 /* ---------- game ---------- */
-var pending=false,notesMode=false,notes=zeros(),notesGid=null;
+var pending=false,notesMode=false,notes=zeros(),notesGid=null,lastBoard=null,lastGid=null;
 var shown=[0,0],logSeen=0,logGid=null,animTok=0,chain=Promise.resolve(),holdEnd=false;
 var canAnim=typeof Element.prototype.animate==='function'&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 function zeros(){return new Array(81).fill(0)}
@@ -317,6 +319,26 @@ function syncNotes(gid){
     var st=JSON.parse(sessionStorage.getItem('sd_notes_'+code)||'null');
     if(st&&st.gid===gid&&Array.isArray(st.n)&&st.n.length===81)notes=st.n;
   }catch(e){}
+}
+// When a number is placed (by either player), that number can no longer be a candidate in
+// the same row, column or 3x3 box, so those notes are removed.
+function clearPeers(i,v){
+  var r=Math.floor(i/9),c=i%9,br=r-r%3,bc=c-c%3,bit=1<<v,ch=false;
+  for(var j=0;j<81;j++){
+    if(j===i||!(notes[j]&bit))continue;
+    var rj=Math.floor(j/9),cj=j%9;
+    if(rj===r||cj===c||(rj>=br&&rj<br+3&&cj>=bc&&cj<bc+3)){notes[j]&=~bit;ch=true}
+  }
+  return ch;
+}
+function pruneNotes(){
+  var first=!lastBoard||lastGid!==S.gid,ch=false;
+  for(var i=0;i<81;i++){
+    var v=S.board[i];
+    if(v&&(first||!lastBoard[i]))ch=clearPeers(i,v)||ch;
+  }
+  lastBoard=S.board.slice();lastGid=S.gid;
+  if(ch)saveNotes();
 }
 function saveNotes(){try{sessionStorage.setItem('sd_notes_'+code,JSON.stringify({gid:notesGid,n:notes}))}catch(e){}}
 
@@ -348,20 +370,17 @@ function toggleNote(n){
   if(!emptySel()||digitDone(n))return;
   notes[sel]^=(1<<n);saveNotes();render();
 }
-function enter(n){if(notesMode)toggleNote(n);else place(n)}
-function setNotesMode(on){
-  notesMode=on;
-  var b=$('notesBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
-  b.textContent='✏️ Notes: '+(on?'on':'off');
-  render();
-}
+// While the opponent is playing, numbers you enter are always notes.
+function notesActive(){return notesMode||!isMyTurn()}
+function enter(n){if(notesActive())toggleNote(n);else place(n)}
+function setNotesMode(on){notesMode=on;render()}
 function clearNotes(){if(emptySel()&&notes[sel]){notes[sel]=0;saveNotes();render()}}
 $('notesBtn').addEventListener('click',function(){setNotesMode(!notesMode)});
 $('clearN').addEventListener('click',clearNotes);
 
 /* ----- star log + animations ----- */
 function resetAnim(){
-  animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();
+  animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
 function paintScore(p){$('ps'+p).textContent=shown[p]}
@@ -505,7 +524,13 @@ function renderGame(){
   $('fill').style.background=S.turn?'var(--p2)':'var(--p1)';
   var empty=0;for(i=0;i<81;i++)if(!S.board[i])empty++;
   $('left').textContent=empty+' left';
-  var ok=emptySel()&&(notesMode||canMove());
+  var act=notesActive(),ok=emptySel()&&(act||canMove());
+  $('pad').classList.toggle('notes',act);
+  var nb=$('notesBtn');
+  nb.classList.toggle('on',act);nb.setAttribute('aria-pressed',act);
+  nb.textContent='✏️ Notes: '+(act?'on':'off');
+  nb.disabled=S.phase==='playing'&&!mine; // while waiting, numbers are always notes
+  nb.title=nb.disabled?'While your opponent plays, numbers you enter are saved as notes':'';
   padBtns.forEach(function(b,k){
     var done=cnt[k+1]>=9; // all nine of this number are on the board
     b.classList.toggle('done',done);
@@ -523,7 +548,7 @@ function renderGame(){
         :S.last.why==='wrong'?who+' entered a wrong number (0 stars). '
         :who+' ran out of time (0 stars). ';
     }
-    t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'…';
+    t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'… you can write notes meanwhile.';
   }
   $('msg').textContent=t;
   tick();
@@ -539,7 +564,7 @@ setInterval(tick,100);
 document.addEventListener('keydown',function(e){
   if(!S||S.phase!=='playing'||e.target.tagName==='INPUT')return;
   if(e.key>='1'&&e.key<='9'){enter(+e.key);return}
-  if(e.key==='n'||e.key==='N'){setNotesMode(!notesMode);return}
+  if(e.key==='n'||e.key==='N'){if(isMyTurn())setNotesMode(!notesMode);return}
   if(sel<0)return;
   if(e.key==='Backspace'||e.key==='Delete'){clearNotes();return}
   var d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[e.key];
