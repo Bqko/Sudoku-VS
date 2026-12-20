@@ -57,15 +57,17 @@ button{font:inherit;cursor:pointer}
 .pcap{font-family:"Press Start 2P",monospace;font-size:.62rem;color:var(--pc);letter-spacing:.04em}
 .pname{font-weight:700;margin:8px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ptotal{display:flex;align-items:center;gap:10px;font-family:"Press Start 2P",monospace;font-size:1.5rem;padding-bottom:10px;border-bottom:2px solid var(--line)}
-.pstar{color:#ffc400;text-shadow:0 2px 0 #9a6a00;display:inline-block}
+.px{display:inline-block;flex:none;width:22px;height:22px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M5 0h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM3 3h1v1h-1zM7 3h1v1h-1zM0 4h4v1h-4zM7 4h4v1h-4zM0 5h1v1h-1zM10 5h1v1h-1zM1 6h1v1h-1zM9 6h1v1h-1zM2 7h1v1h-1zM8 7h1v1h-1zM2 8h1v1h-1zM5 8h1v1h-1zM8 8h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM9 9h1v1h-1zM1 10h3v1h-3zM7 10h3v1h-3z'/%3E%3Cpath fill='%23ffd21f' d='M5 1h1v1h-1zM5 3h2v1h-2zM5 4h2v1h-2zM3 5h6v1h-6zM3 6h5v1h-5zM3 7h4v1h-4zM3 8h2v1h-2zM6 8h1v1h-1zM2 9h2v1h-2zM7 9h1v1h-1z'/%3E%3Cpath fill='%23fff6a8' d='M5 2h1v1h-1zM4 3h1v1h-1zM4 4h1v1h-1zM1 5h2v1h-2zM2 6h1v1h-1z'/%3E%3Cpath fill='%23f0a500' d='M9 5h1v1h-1zM8 6h1v1h-1zM7 7h1v1h-1zM7 8h1v1h-1zM8 9h1v1h-1z'/%3E%3C/svg%3E") center/contain no-repeat;image-rendering:pixelated}
+.pstar{width:33px;height:33px}
 .plog{list-style:none;margin:8px 0 0;padding:0;flex:1;min-height:0;overflow-y:auto;font-size:.85rem;line-height:1.35}
 .plog li{padding:7px 2px;border-bottom:1px dashed var(--line)}
 .plog li b{color:#d99a00}
-.plog li .gs{color:#ffc400}
+.plog li .px{vertical-align:-6px;margin-left:2px}
 .plog li.zero{color:var(--mut)}
 .plog:empty::before{content:"Waiting for the first move…";color:var(--mut);font-size:.8rem}
-.flystar{position:fixed;z-index:60;pointer-events:none;font-size:2rem;line-height:1;color:#ffc400;text-shadow:0 0 14px rgba(255,196,0,.95),0 2px 0 #9a6a00;will-change:transform,opacity}
-.flystar span{position:absolute;left:50%;top:100%;transform:translateX(-50%);font-size:.42em;font-weight:800;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}
+.flystar{position:fixed;z-index:60;pointer-events:none;width:33px;height:33px;will-change:transform,opacity}
+.flystar .px{display:block;width:33px;height:33px;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+.flystar span{position:absolute;left:50%;top:100%;margin-top:3px;transform:translateX(-50%);font-family:"Press Start 2P",monospace;font-size:8px;color:#ffe45c;text-shadow:1px 0 #000,-1px 0 #000,0 1px #000,0 -1px #000,1px 1px #000,-1px -1px #000;white-space:nowrap}
 .timer{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-bottom:6px}
 #fill{height:100%;width:100%;background:var(--p1)}
 .info{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:10px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.85);color:#3a3935}
@@ -159,7 +161,7 @@ button{font:inherit;cursor:pointer}
     <aside class="pbox p0" id="box0">
       <div class="pcap">Player I</div>
       <div class="pname" id="pn0"></div>
-      <div class="ptotal"><span class="pstar" id="star0">★</span><b id="ps0">0</b></div>
+      <div class="ptotal"><i class="px pstar" id="star0"></i><b id="ps0">0</b></div>
       <ul class="plog" id="log0"></ul>
     </aside>
     <div class="center">
@@ -172,7 +174,7 @@ button{font:inherit;cursor:pointer}
     <aside class="pbox p1" id="box1">
       <div class="pcap">Player II</div>
       <div class="pname" id="pn1"></div>
-      <div class="ptotal"><span class="pstar" id="star1">★</span><b id="ps1">0</b></div>
+      <div class="ptotal"><i class="px pstar" id="star1"></i><b id="ps1">0</b></div>
       <ul class="plog" id="log1"></ul>
     </aside>
   </div>
@@ -267,7 +269,7 @@ function handle(m){
   if(fresh&&S.phase==='playing')reportSel();
   var anim=(S.phase==='playing'||S.phase==='over')&&S.log?syncLog():false;
   // let the last star land before the result screen replaces the board
-  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},2400)}
+  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},2800)}
   render();
 }
 function render(){
@@ -365,7 +367,7 @@ function resetAnim(){
 function paintScore(p){$('ps'+p).textContent=shown[p]}
 function lineEl(e,n){
   var li=document.createElement('li');
-  if(e.why==='ok'){li.className='ok';li.innerHTML='Turn '+n+': earned <b>'+stars(e.pts)+'</b> <span class="gs">★</span>'}
+  if(e.why==='ok'){li.className='ok';li.innerHTML='Turn '+n+': earned <b>'+stars(e.pts)+'</b> <i class="px"></i>'}
   else{li.className='zero';li.textContent='Turn '+n+': '+(e.why==='wrong'?'wrong number':'ran out of time')+', 0 stars'}
   return li;
 }
@@ -388,8 +390,9 @@ function pulseBox(slot){
   $('box'+slot).animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:400,easing:'cubic-bezier(.34,1.56,.64,1)'});
   $('star'+slot).animate([{transform:'scale(1) rotate(0deg)'},{transform:'scale(1.6) rotate(20deg)'},{transform:'scale(1) rotate(0deg)'}],{duration:450,easing:'cubic-bezier(.34,1.56,.64,1)'});
 }
-// A big yellow star pops out of the square, then glides to the player's box.
-// Easing: ease-out-back for the pop (overshoot), ease-in-out-cubic for the flight.
+// A big pixel-art star pops out of the square, hovers for a beat, then flies to the
+// player's box along a curve: it rises a little first and then sweeps left/right.
+// Easing: ease-out-back for the pop (slight overshoot), ease-in-out cubic along the curve.
 function flyStar(i,slot,pts,done){
   var cell=boardEl.children[i],tgt=$('star'+slot);
   if(!canAnim||!cell||!tgt){done();return}
@@ -397,22 +400,32 @@ function flyStar(i,slot,pts,done){
   if(!b.width){done();return}
   var sx=a.left+a.width/2,sy=a.top+a.height/2,dx=b.left+b.width/2-sx,dy=b.top+b.height/2-sy;
   var el=document.createElement('div');el.className='flystar';
-  el.innerHTML='★<span>+'+pts+'</span>';
+  el.innerHTML='<i class="px"></i><span>+'+pts+'</span>';
   el.style.left=sx+'px';el.style.top=sy+'px';
   document.body.appendChild(el);
   function tf(x,y,sc,r){return 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+sc+') rotate('+r+'deg)'}
-  var anim=el.animate([
-    {offset:0,  transform:tf(0,0,.2,-40),  opacity:0,easing:'cubic-bezier(.34,1.56,.64,1)'},
-    {offset:.3, transform:tf(0,0,2.8,0),   opacity:1,easing:'linear'},
-    {offset:.4, transform:tf(0,0,2.8,0),   opacity:1,easing:'cubic-bezier(.65,0,.35,1)'},
-    {offset:1,  transform:tf(dx,dy,.6,360),opacity:1}
-  ],{duration:1300,fill:'forwards'});
+  function ease(u){return u<.5?4*u*u*u:1-Math.pow(-2*u+2,3)/2} // ease-in-out cubic
+  // quadratic curve: the control point sits above the start, so the star climbs first
+  var H=Math.max(70,Math.min(150,Math.sqrt(dx*dx+dy*dy)*.25));
+  var cx=dx*.15,cy=Math.min(0,dy)-H;
+  var kfs=[
+    {offset:0,  transform:tf(0,0,.2,-20),opacity:0,easing:'cubic-bezier(.34,1.56,.64,1)'}, // pop (ease-out-back)
+    {offset:.28,transform:tf(0,0,2.8,0), opacity:1,easing:'linear'},
+    {offset:.36,transform:tf(0,0,2.8,0), opacity:1,easing:'linear'}                       // hover
+  ];
+  var N=24;
+  for(var k=1;k<=N;k++){
+    var u=k/N,t=ease(u),mt=1-t;
+    var x=2*mt*t*cx+t*t*dx,y=2*mt*t*cy+t*t*dy;
+    kfs.push({offset:k===N?1:.36+.64*u,transform:tf(x.toFixed(1),y.toFixed(1),(2.8-1.8*t).toFixed(3),0),opacity:1,easing:'linear'});
+  }
+  var anim=el.animate(kfs,{duration:1500,fill:'forwards'});
   var lab=el.querySelector('span');
-  if(lab)lab.animate([{opacity:1,offset:0},{opacity:1,offset:.4},{opacity:0,offset:.7},{opacity:0,offset:1}],{duration:1300,fill:'forwards'});
+  if(lab)lab.animate([{opacity:1,offset:0},{opacity:1,offset:.36},{opacity:0,offset:.6},{opacity:0,offset:1}],{duration:1500,fill:'forwards'});
   var gone=false;
   function cleanup(){if(gone)return;gone=true;el.remove();done()}
   anim.onfinish=cleanup;
-  setTimeout(cleanup,1700);
+  setTimeout(cleanup,2100);
 }
 function countUp(slot,add){
   var from=shown[slot],to=from+add,t0=performance.now(),dur=500;
@@ -430,7 +443,7 @@ function enqueue(log,k){
   chain=chain.then(function(){return new Promise(function(res){
     if(tok!==animTok){res();return}
     var fin=false;function end(){if(!fin){fin=true;res()}}
-    setTimeout(end,1900);
+    setTimeout(end,2300);
     if(e.why==='ok'){
       pulseCell(e.i);
       flyStar(e.i,e.slot,e.pts,function(){
@@ -546,7 +559,7 @@ function renderEnd(){
   var you=S.you,o=S.over,sc=S.scores;
   $('endTitle').textContent=o.why==='solved'?'Puzzle solved!':'Game over';
   $('endWin').textContent=o.winner<0?'It’s a draw':(o.winner===you?'You win!':'You lose');
-  $('endScore').textContent=S.names[0]+' '+sc[0]+' ★ – '+sc[1]+' ★ '+S.names[1];
+  $('endScore').textContent=S.names[0]+': '+stars(sc[0])+'  ·  '+S.names[1]+': '+stars(sc[1]);
   var t;
   if(o.why==='solved')t='The board was completed.';
   else{
