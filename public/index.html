@@ -197,6 +197,56 @@ button{font:inherit;cursor:pointer}
 var $=function(i){return document.getElementById(i)};
 var TURN=30;
 
+/* ---------- sound effects (synthesized with the Web Audio API, no audio files) ---------- */
+var SFX=(function(){
+  var ctx=null,master=null;
+  function init(){
+    if(!ctx){
+      var AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return null;
+      try{ctx=new AC();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination)}catch(e){ctx=null;return null}
+    }
+    if(ctx.state==='suspended')ctx.resume();
+    return ctx;
+  }
+  // one note: pitch f0 -> f1, quick fade in, exponential fade out
+  function tone(type,f0,f1,t0,dur,vol){
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;
+    o.frequency.setValueAtTime(f0,t0);
+    if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t0+dur);
+    g.gain.setValueAtTime(.0001,t0);
+    g.gain.exponentialRampToValueAtTime(vol,t0+.008);
+    g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g);g.connect(master);
+    o.start(t0);o.stop(t0+dur+.03);
+  }
+  var sounds={
+    // short soft "tick" for every button
+    click:function(t){tone('square',950,520,t,.05,.12)},
+    // bright two-note ding: a correct number was placed
+    correct:function(t){tone('triangle',659,659,t,.12,.32);tone('triangle',988,988,t+.1,.26,.32)},
+    // rising sparkle: the star pops out of the square
+    star:function(t){[1047,1319,1568,2093].forEach(function(f,k){tone('sine',f,f,t+k*.055,.16,.16)})},
+    // coin "ching": the star lands in the player's box
+    collect:function(t){tone('square',988,988,t,.07,.13);tone('square',1319,1319,t+.07,.3,.13)}
+  };
+  function play(name,delay){
+    try{
+      if(!init())return;
+      sounds[name](ctx.currentTime+(delay||0));
+    }catch(e){}
+  }
+  return {play:play,unlock:init};
+})();
+// browsers only allow sound after a user gesture, so unlock on the first touch/click/key
+['pointerdown','keydown'].forEach(function(ev){document.addEventListener(ev,function(){SFX.unlock()},{passive:true})});
+// click sound for every enabled button (menu, number pad, notes, resign, ...)
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('button');
+  if(b&&!b.disabled)SFX.play('click');
+},true);
+
 /* ---------- identity (one per browser tab) ---------- */
 var token;
 try{token=sessionStorage.getItem('sd_token')}catch(e){}
@@ -464,9 +514,10 @@ function enqueue(log,k){
     var fin=false;function end(){if(!fin){fin=true;res()}}
     setTimeout(end,2300);
     if(e.why==='ok'){
-      pulseCell(e.i);
+      pulseCell(e.i);SFX.play('correct');SFX.play('star',.18);
       flyStar(e.i,e.slot,e.pts,function(){
         if(tok!==animTok){end();return}
+        SFX.play('collect');
         countUp(e.slot,e.pts);addLine(e,n,true);pulseBox(e.slot);end();
       });
     }else{addLine(e,n,true);end()}
