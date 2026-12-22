@@ -210,7 +210,7 @@ button{font:inherit;cursor:pointer}
       <ul class="plog" id="log0"></ul>
     </aside>
     <div class="center">
-      <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">40</b>s</span></div>
+      <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">45</b>s</span></div>
       <div id="board"></div>
       <div class="pad" id="pad"></div>
       <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
@@ -261,7 +261,7 @@ button{font:inherit;cursor:pointer}
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var TURN=30,PREP=40,DRAWMS=7500;
+var TURN=30,PREP=45,DRAWMS=7500;
 
 /* ---------- sound effects (synthesized with the Web Audio API, no audio files) ---------- */
 var SFX=(function(){

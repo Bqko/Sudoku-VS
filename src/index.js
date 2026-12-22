@@ -5,7 +5,7 @@ import { BOTS, botChoose } from "./bot.js";
 const TURN_MS = 30000;
 const GRACE_MS = 300; // small allowance for network delay
 const GIVENS = 30;    // number of pre-filled cells (medium)
-const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
+const PREP_MS = 45000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
 const MAX_MISSES = 3; // consecutive missed turns before a silent player is treated as gone
 
