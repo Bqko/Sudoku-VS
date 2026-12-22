@@ -37,7 +37,7 @@ function hiddenSingle(board, cand) {
 
 // Chooses a cell and a number using only what is visible on the board
 // (it never looks at the solution). Guessing can be wrong, like a human.
-export function botChoose(level, board) {
+export function botChoose(level, board, pu) {
   const empty = [], cand = new Array(81).fill(null);
   for (let i = 0; i < 81; i++) if (!board[i]) { empty.push(i); cand[i] = cands(board, i); }
   if (!empty.length) return null;
@@ -54,7 +54,9 @@ export function botChoose(level, board) {
   // Medium: naked singles, then hidden singles, then an educated guess.
   let i, n;
   if (singles.length) {
-    i = pick(singles); n = cand[i][0];
+    // a sure answer on a power-up square is worth taking first
+    const prize = pu ? singles.filter((j) => pu[j]) : [];
+    i = pick(prize.length ? prize : singles); n = cand[i][0];
   } else {
     const h = hiddenSingle(board, cand);
     if (h) { i = h.i; n = h.n; }

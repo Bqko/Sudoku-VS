@@ -7,6 +7,26 @@ const GRACE_MS = 300; // small allowance for network delay
 const GIVENS = 30;    // number of pre-filled cells (medium)
 const PREP_MS = 45000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
+// One power-up square is on the board at a time (the same square for both players). Whoever answers it
+// correctly gets the effect. `every` = how many turns it stays before it jumps to a new square (and a
+// new random kind is rolled); `weight` = how likely that kind is to appear.
+// To add a new one: list it here, handle it in move(), and give it an icon in public/index.html.
+const BOARD_POWERUPS = {
+  steal:   { every: 3, weight: 30 }, // Steal Stars: take STEAL_AMOUNT stars from the opponent
+  mystery: { every: 5, weight: 30 }, // Mystery Box: spins and gives a random power-up (see MYSTERY_ODDS)
+  chance:  { every: 4, weight: 30 }, // Second Chance: your next wrong answer does not cost you the turn
+  stars2:  { every: 2, weight: 10 }, // Double Stars: this answer is worth twice the stars (rare)
+};
+// What the Mystery Box can give. Double Turn (the opponent skips, you play again) is the rarest prize
+// and only comes from here.
+const MYSTERY_ODDS = { steal: 30, chance: 30, stars2: 25, double: 15 };
+const STEAL_AMOUNT = 15;
+function roll(table, key = "weight") {
+  const entries = Object.entries(table).map(([k, v]) => [k, typeof v === "number" ? v : v[key]]);
+  let r = Math.random() * entries.reduce((a, [, w]) => a + w, 0);
+  for (const [k, w] of entries) { if ((r -= w) < 0) return k; }
+  return entries[0][0];
+}
 const MAX_MISSES = 3; // consecutive missed turns before a silent player is treated as gone
 
 // Static files (public/) are served by Cloudflare automatically.
@@ -153,6 +173,9 @@ export class Room extends DurableObject {
     const { sol, puz } = makePuzzle(GIVENS);
     this.game = {
       sol,
+      pu: puz.map(() => 0), // the single power-up square (same for both players)
+      puLeft: 0,
+      shield: [false, false], // Second Chance charges
       board: puz.slice(),
       given: puz.map((v) => v > 0),
       owner: puz.map(() => -1),
@@ -163,11 +186,32 @@ export class Room extends DurableObject {
       last: null,
       log: [], // every turn so far: { slot, pts, why, i }
     };
+    this.placePowerUp();
     this.round++;
     this.misses = [0, 0];
     this.over = null;
     this.rematch = [false, false];
     this.startPhase("grace", PREP_MS);
+  }
+
+  // Put the power-up on a random empty square (never the one it is leaving) and restart the countdown.
+  placePowerUp() {
+    const g = this.game;
+    const old = g.pu.findIndex((v) => v);
+    g.pu.fill(0);
+    const kind = roll(BOARD_POWERUPS);
+    g.puLeft = BOARD_POWERUPS[kind].every;
+    const free = [];
+    g.board.forEach((v, i) => { if (!v && i !== old) free.push(i); });
+    if (!free.length && old >= 0 && !g.board[old]) free.push(old); // only one square left
+    if (!free.length) return;
+    g.pu[free[Math.floor(Math.random() * free.length)]] = kind;
+  }
+
+  // Called after every finished turn (correct, wrong or timed out): every few turns the square moves.
+  turnDone() {
+    const g = this.game;
+    if (--g.puLeft <= 0) this.placePowerUp();
   }
 
   // grace -> draw -> playing. Each phase has its own countdown.
@@ -222,7 +266,7 @@ export class Room extends DurableObject {
   scheduleBot() {
     const g = this.game;
     const cfg = BOTS[this.bot.level];
-    const choice = botChoose(this.bot.level, g.board);
+    const choice = botChoose(this.bot.level, g.board, g.pu);
     if (!choice) return;
     const delay = cfg.min + Math.random() * (cfg.max - cfg.min);
     this.botTimers.push(setTimeout(() => this.sendTo(0, { t: "sel", i: choice.i }), delay * 0.35));
@@ -232,9 +276,10 @@ export class Room extends DurableObject {
   }
 
   // A wrong number or a timeout: 0 points, and it is the other player's turn.
-  pass(slot, why) {
+  pass(slot, why, cell) {
     const g = this.game;
     g.last = { slot, pts: 0, why, i: -1 };
+    if (cell !== undefined) g.last.cell = cell; // the square that was guessed wrong (the number is never sent)
     g.log.push(g.last);
     if (why === "timeout") {
       this.misses[slot]++;
@@ -243,6 +288,7 @@ export class Room extends DurableObject {
       this.misses[slot] = 0;
     }
     g.turn = 1 - slot;
+    this.turnDone();
     this.beginTurn();
   }
 
@@ -253,19 +299,47 @@ export class Room extends DurableObject {
     const g = this.game;
     if (g.board[i]) return;
 
-    if (g.sol[i] !== n) return this.pass(slot, "wrong");
+    if (g.sol[i] !== n) {
+      if (g.shield[slot]) {
+        // Second Chance: the wrong answer is forgiven, the player keeps the turn (with a fresh timer).
+        g.shield[slot] = false;
+        g.last = { slot, pts: 0, why: "wrong", i: -1, saved: true, cell: i };
+        g.log.push(g.last);
+        this.misses[slot] = 0;
+        return this.beginTurn();
+      }
+      return this.pass(slot, "wrong", i);
+    }
 
     const rem = Math.max(0, g.deadline - Date.now());
-    const pts = Math.round(10 + (90 * rem) / TURN_MS);
+    let pts = Math.round(10 + (90 * rem) / TURN_MS);
+    const kind = g.pu[i] || null;                          // the power-up on this square, if any
+    const effect = kind === "mystery" ? roll(MYSTERY_ODDS) : kind; // what it actually does
+    if (effect === "stars2") pts *= 2;
     g.board[i] = n;
     g.owner[i] = slot;
     g.scores[slot] += pts;
     g.last = { slot, pts, why: "ok", i };
+    if (kind) {
+      g.last.pu = kind;
+      if (effect !== kind) g.last.got = effect; // what the Mystery Box gave
+      g.pu[i] = 0;
+    }
+    if (effect === "steal") {
+      const take = Math.min(STEAL_AMOUNT, g.scores[1 - slot]);
+      g.scores[1 - slot] -= take;
+      g.scores[slot] += take;
+      g.last.steal = take;
+    }
+    if (effect === "chance") g.shield[slot] = true;
     g.log.push(g.last);
     this.misses[slot] = 0;
 
     if (g.board.every((v) => v)) return this.finish(-1, "solved");
-    g.turn = 1 - slot;
+    // Double Turn: the opponent's turn is skipped, so the same player goes again.
+    if (effect !== "double") g.turn = 1 - slot;
+    if (kind) this.placePowerUp(); // collected: a new one appears somewhere else right away
+    else this.turnDone();
     this.beginTurn();
   }
 
@@ -308,6 +382,9 @@ export class Room extends DurableObject {
           board: g.board,
           given: g.given,
           owner: g.owner,
+          pu: g.pu,
+          puLeft: g.puLeft,
+          shield: g.shield,
           scores: g.scores,
           turn: this.phase === "grace" ? -1 : g.turn, // hidden until the draw
           last: g.last,

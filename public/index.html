@@ -102,6 +102,64 @@ button{font:inherit;cursor:pointer}
 .over .big{font-size:2rem;font-weight:800;margin:6px 0}
 .over p{margin:4px 0;color:var(--mut)}
 
+/* how to play */
+.mbtn.how{background:#ffd8a8}
+#howto{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.howcard{position:relative;width:min(580px,100%);max-height:90vh;overflow-y:auto;padding:18px 18px 20px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f,0 0 40px rgba(0,0,0,.5);line-height:1.5;font-size:.95rem}
+.howcard h2{margin:0 0 12px;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.4;text-align:center}
+.howcard h3{margin:18px 0 6px;font-family:"Press Start 2P",monospace;font-size:.65rem;line-height:1.5;color:#c2410c}
+.howcard p{margin:0 0 8px}
+.howcard ul{margin:0 0 8px;padding-left:20px}
+.howcard li{margin:3px 0}
+.bonus{display:grid;grid-template-columns:44px 1fr;gap:4px 12px;align-items:start;margin:8px 0;padding:8px 10px;border:3px solid #1d1d1f;border-radius:10px;background:#fffdf5}
+.bonus .pui{width:40px;height:40px;margin-top:2px}
+.bonus b{display:block}
+.bonus small{display:block;margin-top:2px;color:#6b5a3a;font-size:.82rem}
+.howclose{display:block;width:100%;margin-top:16px;padding:14px;border:4px solid #1d1d1f;border-radius:12px;background:#8fd16b;color:#2a2118;font-family:"Press Start 2P",monospace;font-size:.75rem;box-shadow:0 5px 0 #1d1d1f}
+.howclose:active{transform:translateY(4px);box-shadow:0 1px 0 #1d1d1f}
+
+/* power-ups */
+:root{--pu-double:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 12' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM5 1h1v1h-1zM9 1h1v1h-1zM4 2h1v1h-1zM8 2h1v1h-1zM3 3h1v1h-1zM7 3h1v1h-1zM2 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM10 5h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM9 6h1v1h-1zM4 7h1v1h-1zM8 7h1v1h-1zM4 8h1v1h-1zM7 8h1v1h-1zM3 9h1v1h-1zM6 9h1v1h-1zM3 10h1v1h-1zM5 10h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1z'/%3E%3Cpath fill='%23ffd21f' d='M6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM4 10h1v1h-1z'/%3E%3Cpath fill='%23fff6a8' d='M3 5h1v1h-1zM4 5h1v1h-1z'/%3E%3C/svg%3E")}
+.c{position:relative;isolation:isolate}
+.c.pu::before{content:"";position:absolute;inset:14%;z-index:-1;background:var(--puimg) center/contain no-repeat;image-rendering:pixelated;pointer-events:none;animation:pubob 1.2s steps(2) infinite}
+.c.pu.hasn::before{opacity:.3;animation:none}
+.c.pu-double{--puimg:var(--pu-double)}
+@keyframes pubob{50%{transform:translateY(-8%)}}
+.pui{display:inline-block;width:20px;height:20px;vertical-align:-5px;background:center/contain no-repeat;image-rendering:pixelated}
+.pui.pu-double{background-image:var(--pu-double)}
+.legend{margin-top:8px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.85);color:#3a3935;font-size:.82rem;line-height:1.4;text-align:center}
+.pupop{position:fixed;z-index:65;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px;will-change:transform,opacity}
+.pupop .pui{width:44px;height:44px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}
+.pupop span{font-family:"Press Start 2P",monospace;font-size:11px;color:#ffe45c;white-space:nowrap;text-shadow:2px 0 #000,-2px 0 #000,0 2px #000,0 -2px #000,2px 2px #000,-2px -2px #000,2px -2px #000,-2px 2px #000}
+@media (prefers-reduced-motion:reduce){.c.pu::before{animation:none}}
+
+/* more power-ups */
+:root{--pu-steal:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M1 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM0 3h1v1h-1zM1 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM1 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM1 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM9 6h1v1h-1zM10 6h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1z'/%3E%3Cpath fill='%23555555' d='M2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1z'/%3E%3Cpath fill='%23ffffff' d='M2 4h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1z'/%3E%3C/svg%3E");--pu-mystery:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM0 1h1v1h-1zM10 1h1v1h-1zM0 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM10 4h1v1h-1zM0 5h1v1h-1zM10 5h1v1h-1zM0 6h1v1h-1zM10 6h1v1h-1zM0 7h1v1h-1zM10 7h1v1h-1zM0 8h1v1h-1zM10 8h1v1h-1zM0 9h1v1h-1zM10 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1z'/%3E%3Cpath fill='%23c9a0ff' d='M1 1h1v1h-1zM2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM5 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM1 2h1v1h-1zM1 3h1v1h-1zM1 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1z'/%3E%3Cpath fill='%239b5de5' d='M2 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM8 3h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM8 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM8 6h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM6 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1z'/%3E%3Cpath fill='%23ffffff' d='M3 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM5 6h1v1h-1zM5 7h1v1h-1zM5 9h1v1h-1z'/%3E%3Cpath fill='%236b3fb3' d='M9 2h1v1h-1zM9 3h1v1h-1zM9 4h1v1h-1zM9 5h1v1h-1zM9 6h1v1h-1zM9 7h1v1h-1zM9 8h1v1h-1zM9 9h1v1h-1z'/%3E%3C/svg%3E");--pu-chance:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM1 1h1v1h-1zM5 1h1v1h-1zM9 1h1v1h-1zM0 2h1v1h-1zM10 2h1v1h-1zM0 3h1v1h-1zM10 3h1v1h-1zM0 4h1v1h-1zM10 4h1v1h-1zM1 5h1v1h-1zM9 5h1v1h-1zM2 6h1v1h-1zM8 6h1v1h-1zM3 7h1v1h-1zM7 7h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM5 9h1v1h-1z'/%3E%3Cpath fill='%23e03131' d='M2 1h1v1h-1zM3 1h1v1h-1zM4 1h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM8 1h1v1h-1zM1 2h1v1h-1zM4 2h1v1h-1zM5 2h1v1h-1zM6 2h1v1h-1zM7 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM1 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM5 3h1v1h-1zM6 3h1v1h-1zM7 3h1v1h-1zM8 3h1v1h-1zM9 3h1v1h-1zM1 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM5 4h1v1h-1zM6 4h1v1h-1zM7 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM3 5h1v1h-1zM4 5h1v1h-1zM5 5h1v1h-1zM6 5h1v1h-1zM7 5h1v1h-1zM8 5h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM7 6h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM5 8h1v1h-1z'/%3E%3Cpath fill='%23fff6a8' d='M2 2h1v1h-1zM3 2h1v1h-1zM2 3h1v1h-1z'/%3E%3C/svg%3E");--pu-stars2:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M8 0h1v1h-1zM6 1h1v1h-1zM7 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM7 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM10 3h1v1h-1zM3 4h1v1h-1zM7 4h1v1h-1zM9 4h1v1h-1zM2 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM0 7h1v1h-1zM6 7h1v1h-1zM1 8h1v1h-1zM5 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1z'/%3E%3Cpath fill='%23ffd21f' d='M8 1h1v1h-1zM8 2h1v1h-1zM7 3h1v1h-1zM9 3h1v1h-1zM3 5h1v1h-1zM3 6h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1z'/%3E%3Cpath fill='%23fff6a8' d='M3 7h1v1h-1z'/%3E%3C/svg%3E")}
+.c.pu-steal{--puimg:var(--pu-steal)}
+.pui.pu-steal{background-image:var(--pu-steal)}
+.c.pu-mystery{--puimg:var(--pu-mystery)}
+.pui.pu-mystery{background-image:var(--pu-mystery)}
+.c.pu-chance{--puimg:var(--pu-chance)}
+.pui.pu-chance{background-image:var(--pu-chance)}
+.c.pu-stars2{--puimg:var(--pu-stars2)}
+.pui.pu-stars2{background-image:var(--pu-stars2)}
+.pui.big{width:72px;height:72px}
+.pbadge{margin-top:8px;padding:4px 8px;border:2px solid #1d1d1f;border-radius:8px;background:#ffd6e0;color:#2a2118;font-size:.78rem;font-weight:700;line-height:1.3}
+#mys{position:fixed;left:0;right:0;top:12%;z-index:66;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+.mysbox{width:min(300px,100%);padding:12px 14px 14px;border:5px solid #1d1d1f;border-radius:14px;background:#d9c2ff;color:#2a2118;text-align:center;box-shadow:0 8px 0 #1d1d1f,0 0 30px rgba(0,0,0,.45);animation:mysin .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes mysin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+.mysbox h3{margin:0 0 8px;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5}
+.mysbox .pui{margin:2px auto;display:block}
+.mysbox p{margin:8px 0 0;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5;min-height:1.5em;color:#5b2aa8}
+
+/* wrong answer / time's up banner */
+#fail{position:fixed;left:0;right:0;top:13%;z-index:68;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+.failbox{max-width:min(420px,100%);padding:12px 18px 14px;border:5px solid #1d1d1f;border-radius:14px;background:#ff8787;color:#2a2118;text-align:center;box-shadow:0 7px 0 #1d1d1f,0 0 26px rgba(0,0,0,.4)}
+.failbox.warn{background:#ffc078}
+.failbox.save{background:#a5d8ff}
+.failbox h3{margin:0 0 6px;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.4}
+.failbox p{margin:0;font-weight:700;font-size:.95rem}
+
 /* grace period announcement */
 #intro{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.45);pointer-events:none}
 .ibox{width:min(420px,100%);padding:16px 18px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;text-align:center;box-shadow:0 8px 0 #1d1d1f,0 0 36px rgba(0,0,0,.45)}
@@ -170,6 +228,7 @@ button{font:inherit;cursor:pointer}
   <input type="text" id="myName" maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off">
   <button class="mbtn" id="play">Play</button>
   <button class="mbtn friend" id="friend">VS Friend</button>
+  <button class="mbtn how" id="how">How to play</button>
   <button class="mbtn" id="custom" disabled aria-disabled="true">Customization<small>Coming soon</small></button>
 </section>
 
@@ -207,11 +266,13 @@ button{font:inherit;cursor:pointer}
       <div class="pcap">Player I</div>
       <div class="pname" id="pn0"></div>
       <div class="ptotal"><i class="px pstar" id="star0"></i><b id="ps0">0</b></div>
+      <div class="pbadge hidden" id="badge0"><i class="pui pu-chance"></i> Second Chance ready</div>
       <ul class="plog" id="log0"></ul>
     </aside>
     <div class="center">
       <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">45</b>s</span></div>
       <div id="board"></div>
+      <div class="legend hidden" id="legend"><i class="pui" id="legendIcon"></i> <b id="legendName"></b>: <span id="legendTip"></span> <b id="puLeft"></b></div>
       <div class="pad" id="pad"></div>
       <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
       <div class="msg" id="msg"></div>
@@ -221,6 +282,7 @@ button{font:inherit;cursor:pointer}
       <div class="pcap">Player II</div>
       <div class="pname" id="pn1"></div>
       <div class="ptotal"><i class="px pstar" id="star1"></i><b id="ps1">0</b></div>
+      <div class="pbadge hidden" id="badge1"><i class="pui pu-chance"></i> Second Chance ready</div>
       <ul class="plog" id="log1"></ul>
     </aside>
   </div>
@@ -242,6 +304,44 @@ button{font:inherit;cursor:pointer}
     <div class="isecs" id="introSecs"></div>
   </div>
 </div>
+<div id="howto" class="hidden" role="dialog" aria-modal="true" aria-labelledby="howTitle">
+  <div class="howcard">
+    <h2 id="howTitle">How to play</h2>
+
+    <h3>THE GOAL</h3>
+    <p>You and your opponent share one sudoku board and take turns filling it in. Whoever earns the most stars when the board is full wins.</p>
+
+    <h3>YOUR TURN</h3>
+    <ul>
+      <li>You have <b>30 seconds</b>. Tap an empty square, then enter a number.</li>
+      <li>Right answer: you earn <b>10 to 100 stars</b>. The faster you answer, the more stars you get.</li>
+      <li>Wrong answer or out of time: <b>0 stars</b> and it's your opponent's turn.</li>
+      <li>If you miss 3 turns in a row because you stopped playing, you lose the match.</li>
+    </ul>
+
+    <h3>BEFORE THE GAME STARTS</h3>
+    <p>There is a <b>45-second grace period</b>. You can write notes, but you can't enter numbers yet. Then a slot machine picks who goes first.</p>
+
+    <h3>NOTES</h3>
+    <p>Your notes are private. While it's your opponent's turn, the numbers you enter become notes. When a number is placed, matching notes in the same row, column and box are cleared for you.</p>
+
+    <h3>BONUS SQUARES</h3>
+    <p>One square on the board shows a bonus icon. <b>Answer that square correctly to get the bonus.</b> A wrong guess leaves it there for your opponent. After a few turns it jumps to a new square, and the line under the board tells you how many turns are left.</p>
+
+    <div class="bonus"><i class="pui pu-steal"></i><div><b>Steal Stars</b>Take 15 stars from your opponent.<small>Moves after 3 turns.</small></div></div>
+    <div class="bonus"><i class="pui pu-chance"></i><div><b>Second Chance</b>Your next wrong answer doesn't cost you the turn. You can try again.<small>Moves after 4 turns. Used up after one wrong answer.</small></div></div>
+    <div class="bonus"><i class="pui pu-stars2"></i><div><b>Double Stars</b>The answer that collects it is worth twice the stars.<small>Rare. Moves after 2 turns.</small></div></div>
+    <div class="bonus"><i class="pui pu-mystery"></i><div><b>Mystery Box</b>Spins and gives you a random bonus: Steal Stars, Second Chance, Double Stars, or very rarely Double Turn.<small>Moves after 5 turns.</small></div></div>
+    <div class="bonus"><i class="pui pu-double"></i><div><b>Double Turn</b>Your opponent skips a turn, so you play again.<small>Only comes from the Mystery Box.</small></div></div>
+
+    <h3>KEYBOARD</h3>
+    <p>Keys <b>1 to 9</b> enter a number, <b>N</b> turns notes on or off, the <b>arrow keys</b> move around the board, and <b>Backspace</b> clears the notes in a square.</p>
+
+    <button class="howclose" id="howClose">Got it!</button>
+  </div>
+</div>
+<div id="fail" class="hidden" role="alert"><div class="failbox" id="failBox"><h3 id="failTitle"></h3><p id="failSub"></p></div></div>
+<div id="mys" class="hidden" role="status" aria-live="polite"><div class="mysbox"><h3>MYSTERY BOX</h3><i class="pui big" id="mysIcon"></i><p id="mysLabel"></p></div></div>
 <div id="draw" class="hidden" role="dialog" aria-modal="true" aria-label="Choosing who goes first">
   <div class="slot">
     <div class="lamps"></div>
@@ -312,6 +412,18 @@ var SFX=(function(){
       [1047,1319,1568].forEach(function(f){tone('triangle',f,f,t+.62,.7,.17)});
       for(var k=0;k<9;k++){var f=1800+Math.random()*1800;tone('sine',f,f*1.1,t+.7+k*.07,.12,.1)}
     },
+    // power-up collected: electric zap, then a fast rising arpeggio
+    power:function(t){tone('sawtooth',180,1800,t,.28,.16);noise(t,.22,.5,2500);[523,659,784,1047,1319].forEach(function(f,k){tone('square',f,f,t+.18+k*.055,.14,.12)});tone('triangle',2093,2093,t+.5,.4,.18)},
+    // the power-up jumps to a new square: quick falling-then-rising whoosh
+    warp:function(t){tone('sine',1400,300,t,.14,.14);tone('sine',300,1600,t+.14,.18,.14)},
+    // stars are stolen: quick swish down, then a little rising "gotcha"
+    steal:function(t){noise(t,.16,.35,1800);tone('sawtooth',900,200,t,.2,.1);tone('square',523,784,t+.22,.16,.12);tone('square',784,1047,t+.34,.2,.12)},
+    // Second Chance saved the turn: soft two-note chime
+    shield:function(t){tone('triangle',523,523,t,.14,.25);tone('triangle',784,784,t+.1,.3,.25)},
+    // wrong answer / time is up: low double buzz
+    wrong:function(t){tone('sawtooth',230,150,t,.18,.22);tone('sawtooth',170,100,t+.17,.32,.22)},
+    // it is now your turn: friendly two-note ding
+    turn:function(t){tone('triangle',880,880,t,.1,.2);tone('triangle',1175,1175,t+.09,.2,.2)},
     // short soft "tick" for every button
     click:function(t){tone('square',950,520,t,.05,.12)},
     // bright two-note ding: a correct number was placed
@@ -402,6 +514,8 @@ function handle(m){
   if(m.t==='sel'){if(S&&S.phase==='playing'&&S.turn!==S.you){oppSel=m.i;render()}return}
   if(m.t!=='state')return;
   var fresh=!S||S.seq!==m.seq||S.phase!==m.phase;
+  var prevPu=S&&S.pu&&S.gid===m.gid?S.pu.findIndex(Boolean):-1;
+  var prevTurn=S&&S.phase==='playing'&&S.gid===m.gid?S.turn:-2;
   m.at=performance.now()+(m.remaining||0);
   S=m;
   pending=false;
@@ -411,9 +525,12 @@ function handle(m){
   if(fresh&&S.phase==='playing')reportSel();
   var anim=S.phase!=='waiting'&&S.log?syncLog():false;
   if(S.phase==='draw')startDraw();else stopDraw();
+  if(S.phase==='playing'&&prevTurn!==-2&&prevTurn!==S.turn&&S.turn===S.you)SFX.play('turn',.45);
+  var newPu=S.pu?S.pu.findIndex(Boolean):-1;
+  if(S.phase==='playing'&&prevPu>=0&&newPu>=0&&newPu!==prevPu&&!(S.last&&S.last.pu)){pulseCell(newPu);SFX.play('warp');toast('New bonus: '+PU[S.pu[newPu]].name+'!')}
   if(S.phase==='grace')announceGrace();else stopIntro();
   // let the last star land before the result screen replaces the board
-  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},2800)}
+  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},S.last&&S.last.pu?(S.last.got?7500:4500):2800)}
   render();
 }
 function render(){
@@ -522,15 +639,15 @@ $('clearN').addEventListener('click',clearNotes);
 
 /* ----- star log + animations ----- */
 function resetAnim(){
-  stopDraw();drawGid=null;stopIntro();graceGid=null;
+  stopDraw();drawGid=null;stopIntro();graceGid=null;$('mys').classList.add('hidden');$('fail').classList.add('hidden');
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
 function paintScore(p){$('ps'+p).textContent=shown[p]}
 function lineEl(e,n){
   var li=document.createElement('li');
-  if(e.why==='ok'){li.className='ok';li.innerHTML='Turn '+n+': earned <b>'+stars(e.pts)+'</b> <i class="px"></i>'}
-  else{li.className='zero';li.textContent='Turn '+n+': '+(e.why==='wrong'?'wrong number':'ran out of time')+', 0 stars'}
+  if(e.why==='ok'){li.className='ok';li.innerHTML='Turn '+n+': earned <b>'+stars(e.pts)+'</b> <i class="px"></i>'+puLog(e)}
+  else{li.className='zero';li.textContent='Turn '+n+': '+(e.why==='wrong'?(e.saved?'wrong number, but Second Chance kept the turn':'wrong number'):'ran out of time')+(e.saved?'':', 0 stars')}
   return li;
 }
 function addLine(e,n,animate){
@@ -589,6 +706,143 @@ function flyStar(i,slot,pts,done){
   anim.onfinish=cleanup;
   setTimeout(cleanup,2100);
 }
+var PU={
+  steal:{name:'Steal Stars',tip:'get this square right to take 15 stars from your opponent.'},
+  mystery:{name:'Mystery Box',tip:'get this square right to spin for a random bonus.'},
+  chance:{name:'Second Chance',tip:'get this square right and your next wrong answer won’t cost you the turn.'},
+  stars2:{name:'Double Stars',tip:'get this square right to earn double stars for the answer.'},
+  double:{name:'Double Turn',tip:'the opponent skips a turn, so you play again.'}
+};
+var PU_ORDER=['steal','mystery','chance','stars2','double'];
+// text for the star log (HTML) and for the status line (plain)
+function puLog(e){
+  if(!e.pu)return '';
+  var eff=e.got||e.pu,h='<br><i class="pui pu-'+e.pu+'"></i> '+(e.got?'Mystery Box gave <b>'+PU[eff].name+'</b>':'<b>'+PU[eff].name+'</b>');
+  if(eff==='steal')h+=e.steal?': stole <b>'+stars(e.steal)+'</b>':': nothing to steal';
+  else if(eff==='stars2')h+=': stars doubled';
+  else if(eff==='chance')h+=': next wrong answer is forgiven';
+  else if(eff==='double')h+=': plays again';
+  return h;
+}
+function puSentence(l,you){
+  if(!l.pu)return '';
+  var eff=l.got||l.pu,me=l.slot===you,t=l.got?' (Mystery Box)':'';
+  if(eff==='steal')t+=l.steal?' and '+(me?'stole '+stars(l.steal)+' from the opponent':'lost '+stars(l.steal)+' to a steal'):' (nothing to steal)';
+  else if(eff==='stars2')t+=' (Double Stars!)';
+  else if(eff==='chance')t+=' and a Second Chance';
+  else if(eff==='double')t+=' and a Double Turn: '+(me?'the opponent skips and you play again':'you skip and they play again');
+  return t;
+}
+function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
+// The Mystery Box spins through the power-ups and lands on the prize.
+function mysterySpin(eff,tok){
+  return new Promise(function(res){
+    var box=$('mys'),ic=$('mysIcon'),lb=$('mysLabel');
+    if(!canAnim){res();return}
+    box.classList.remove('hidden');lb.textContent='';
+    var seq=[],last='',k;
+    for(k=0;k<16;k++){var c;do{c=PU_ORDER[Math.floor(Math.random()*PU_ORDER.length)]}while(c===last||(k===15&&c===eff));seq.push(c);last=c}
+    seq.push(eff);
+    var i=0,d=70;
+    function step(){
+      if(tok!==animTok){box.classList.add('hidden');res();return}
+      ic.className='pui big pu-'+seq[i];
+      if(i<seq.length-1){
+        SFX.play('tick',0,i/seq.length);
+        i++;d*=1.14;setTimeout(step,d);
+      }else{
+        lb.textContent=PU[eff].name.toUpperCase()+'!';
+        SFX.play('stop');setTimeout(function(){SFX.play('win')},300);
+        ic.animate([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:500,easing:'cubic-bezier(.34,1.56,.64,1)'});
+        setTimeout(function(){box.classList.add('hidden');res()},1500);
+      }
+    }
+    step();
+  });
+}
+// Stolen stars fly from the victim's box to the thief's box, then the scores change.
+function stealFx(e,tok){
+  return new Promise(function(res){
+    var fired=false;
+    function apply(){
+      if(fired)return;fired=true;
+      if(tok===animTok&&e.steal){countUp(e.slot,e.steal);countUp(1-e.slot,-e.steal);pulseBox(e.slot);pulseBox(1-e.slot)}
+      res();
+    }
+    if(!canAnim||!e.steal){apply();return}
+    var a=$('star'+(1-e.slot)).getBoundingClientRect(),b=$('star'+e.slot).getBoundingClientRect();
+    if(!a.width||!b.width){apply();return}
+    SFX.play('steal');
+    var sx=a.left+a.width/2,sy=a.top+a.height/2,dx=b.left+b.width/2-sx,dy=b.top+b.height/2-sy,n=5,done=0;
+    function tf(x,y,sc){return 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+sc+')'}
+    for(var k=0;k<n;k++){(function(k){
+      var el=document.createElement('div');el.className='flystar';
+      el.innerHTML='<i class="px"></i>'+(k===0?'<span>-'+e.steal+'</span>':'');
+      el.style.left=sx+'px';el.style.top=sy+'px';
+      document.body.appendChild(el);
+      var an=el.animate([
+        {transform:tf(0,0,.8),opacity:1,offset:0},
+        {transform:tf((dx*.5).toFixed(1),(dy*.5-60).toFixed(1),1.1),opacity:1,offset:.5},
+        {transform:tf(dx.toFixed(1),dy.toFixed(1),.8),opacity:1,offset:1}
+      ],{duration:700,delay:k*90,easing:'ease-in-out',fill:'both'});
+      an.onfinish=function(){el.remove();if(++done===n)apply()};
+    })(k)}
+    setTimeout(apply,1800);
+  });
+}
+
+// A missed turn (wrong number or time ran out) gets a clear signal: buzzer, banner, shaking board.
+var failTok=0;
+function failFx(e){
+  if(!S)return;
+  var me=e.slot===S.you,who=S.names[e.slot],next=S.names[1-e.slot],wrong=e.why==='wrong',cls='',title,sub;
+  if(e.saved){
+    cls='save';title=me?'WRONG… BUT SAVED!':'WRONG, BUT SAVED';
+    sub=me?'Second Chance kept your turn. Try again!':who+' guessed wrong, but Second Chance kept their turn.';
+    SFX.play('shield');
+  }else{
+    title=wrong?(me?'WRONG!':'WRONG ANSWER'):'TIME’S UP!';
+    if(!wrong)cls='warn';
+    sub=wrong?(me?'That number doesn’t fit. It’s '+next+'’s turn.':who+' guessed wrong. Your turn!')
+             :(me?'You ran out of time. It’s '+next+'’s turn.':who+' ran out of time. Your turn!');
+    SFX.play('wrong');
+  }
+  var tok=++failTok,o=$('fail'),b=$('failBox');
+  b.className='failbox '+cls;
+  $('failTitle').textContent=title;$('failSub').textContent=sub;
+  o.classList.remove('hidden');
+  if(canAnim){
+    b.animate([{opacity:0,transform:'translateY(-16px) scale(.9)',offset:0},{opacity:1,transform:'none',offset:.12},{opacity:1,transform:'none',offset:.85},{opacity:0,transform:'translateY(-8px)',offset:1}],{duration:2300,easing:'ease-out'});
+    if(!e.saved){
+      boardEl.animate([{transform:'translateX(0)'},{transform:'translateX(-10px)'},{transform:'translateX(9px)'},{transform:'translateX(-7px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:420});
+      $('box'+e.slot).animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(-5px)'},{transform:'translateX(0)'}],{duration:380});
+    }
+    var c=e.cell>=0?boardEl.children[e.cell]:null;
+    if(c)c.animate([{boxShadow:'inset 0 0 0 40px rgba(224,49,49,.8)'},{boxShadow:'inset 0 0 0 0 rgba(224,49,49,0)'}],{duration:900,easing:'ease-out'});
+  }
+  setTimeout(function(){if(tok===failTok)o.classList.add('hidden')},2300);
+}
+
+// A power-up pops out of its square, grows towards the middle of the screen and fades out.
+function powerPop(i,kind){
+  var cell=boardEl.children[i];
+  if(!cell||!canAnim)return;
+  var a=cell.getBoundingClientRect(),el=document.createElement('div');
+  el.className='pupop';
+  el.innerHTML='<i class="pui pu-'+kind+'"></i><span>'+PU[kind].name.toUpperCase()+'!</span>';
+  el.style.left=(a.left+a.width/2)+'px';el.style.top=(a.top+a.height/2)+'px';
+  document.body.appendChild(el);
+  var dy=window.innerHeight*.5-(a.top+a.height/2),dx=window.innerWidth*.5-(a.left+a.width/2);
+  function tf(x,y,sc){return 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+sc+')'}
+  var an=el.animate([
+    {transform:tf(0,0,.3),opacity:0,offset:0,easing:'cubic-bezier(.34,1.56,.64,1)'},
+    {transform:tf(0,0,1.6),opacity:1,offset:.22},
+    {transform:tf(dx*.5,dy*.5,2),opacity:1,offset:.7},
+    {transform:tf(dx,dy,2.3),opacity:0,offset:1}
+  ],{duration:1900,easing:'ease-in-out',fill:'forwards'});
+  var gone=false;function rm(){if(!gone){gone=true;el.remove()}}
+  an.onfinish=rm;setTimeout(rm,2400);
+}
 function countUp(slot,add){
   var from=shown[slot],to=from+add,t0=performance.now(),dur=500;
   function step(now){
@@ -597,7 +851,7 @@ function countUp(slot,add){
     if(k<1)requestAnimationFrame(step);
   }
   requestAnimationFrame(step);
-  setTimeout(function(){shown[slot]=Math.max(shown[slot],to);paintScore(slot)},dur+120);
+  setTimeout(function(){shown[slot]=to;paintScore(slot)},dur+120);
 }
 function enqueue(log,k){
   var tok=animTok,e=log[k],n=0;
@@ -605,15 +859,32 @@ function enqueue(log,k){
   chain=chain.then(function(){return new Promise(function(res){
     if(tok!==animTok){res();return}
     var fin=false;function end(){if(!fin){fin=true;res()}}
-    setTimeout(end,2300);
+    var eff=e.got||e.pu;
+    setTimeout(end,e.pu==='mystery'?9500:eff==='steal'?4800:e.pu?3200:2300);
     if(e.why==='ok'){
       pulseCell(e.i);SFX.play('correct');SFX.play('star',.18);
-      flyStar(e.i,e.slot,e.pts,function(){
-        if(tok!==animTok){end();return}
-        SFX.play('collect');
-        countUp(e.slot,e.pts);addLine(e,n,true);pulseBox(e.slot);end();
+      // 1) the star flies to the player's box
+      var starP=new Promise(function(r){
+        flyStar(e.i,e.slot,e.pts,function(){
+          if(tok!==animTok){r();return}
+          SFX.play('collect');
+          countUp(e.slot,e.pts);addLine(e,n,true);pulseBox(e.slot);r();
+        });
       });
-    }else{addLine(e,n,true);end()}
+      // 2) the power-up effect (a Mystery Box spins first)
+      var fxP=(e.pu==='mystery'?mysterySpin(eff,tok):Promise.resolve()).then(function(){
+        if(tok!==animTok||!e.pu||eff==='steal')return;
+        powerPop(e.i,eff);SFX.play('power');
+        if(eff==='chance')pulseBox(e.slot);
+      });
+      // 3) stolen stars only move once the star has landed
+      Promise.all([starP,fxP]).then(function(){return eff==='steal'?stealFx(e,tok):null}).then(end,end);
+    }else{
+      addLine(e,n,true);
+      if(e.saved)pulseBox(e.slot);
+      failFx(e);
+      end();
+    }
   })});
 }
 // Compare the server's turn history with what is already shown. Returns true if a star will fly.
@@ -649,6 +920,7 @@ function renderGame(){
       if(v)el.textContent=v;else if(notes[i])el.innerHTML=notesHtml(notes[i]);else el.textContent='';
     }
     if(S.given[i])cl+=' g';else if(S.owner[i]>=0)cl+=' o'+S.owner[i];
+    if(!v&&S.pu&&S.pu[i])cl+=' pu pu-'+S.pu[i]+(notes[i]?' hasn':'');
     if(sel>=0){
       if(i===sel)cl+=' sel';
       else if(sv&&v===sv)cl+=' same'; // other copies of the clicked number (their own lines are NOT shown)
@@ -662,9 +934,17 @@ function renderGame(){
     $('pn'+p).textContent=S.names[p]+(p===you?' (you)':'');
     paintScore(p);
     $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
+    $('badge'+p).classList.toggle('hidden',!(S.shield&&S.shield[p]));
   }
   var grace=S.phase==='grace',drawing=S.phase==='draw',pre=grace||drawing;
   $('graceBar').classList.toggle('hidden',!grace);
+  var anyPu=false;if(S.pu)for(var q=0;q<81;q++)if(!S.board[q]&&S.pu[q]){anyPu=true;break}
+  $('legend').classList.toggle('hidden',!anyPu);
+  if(anyPu){
+    var pk=S.pu[S.pu.findIndex(Boolean)];
+    $('legendIcon').className='pui pu-'+pk;$('legendName').textContent=PU[pk].name;$('legendTip').textContent=PU[pk].tip;
+    $('puLeft').textContent=S.puLeft===1?'It moves after the next turn.':'It moves in '+S.puLeft+' turns.';
+  }
   $('turnTxt').textContent=grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
   $('turnTxt').style.color=pre?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
   $('fill').style.background=pre?'#f0a500':(S.turn?'var(--p2)':'var(--p1)');
@@ -690,8 +970,8 @@ function renderGame(){
   else{
     if(S.last){
       var who=S.last.slot===you?'You':S.names[S.last.slot];
-      t=S.last.why==='ok'?who+' earned '+stars(S.last.pts)+'. '
-        :S.last.why==='wrong'?who+' entered a wrong number (0 stars). '
+      t=S.last.why==='ok'?who+' earned '+stars(S.last.pts)+puSentence(S.last,you)+'. '
+        :S.last.why==='wrong'?who+' entered a wrong number'+(S.last.saved?', but Second Chance kept the turn. ':' (0 stars). ')
         :who+' ran out of time (0 stars). ';
     }
     if(pre)t='Grace period: write notes in any empty cell. Numbers can’t be entered until the game starts.';
@@ -840,6 +1120,17 @@ $('botBack').addEventListener('click',function(){show('playMenu')});
 $('botEasy').addEventListener('click',function(){enterRoom(genCode(),'easy')});
 $('botMedium').addEventListener('click',function(){enterRoom(genCode(),'medium')});
 $('cancel').addEventListener('click',leaveRoom);
+
+/* ---------- how to play ---------- */
+(function(){
+  var o=$('howto'),opener=null;
+  function open(){opener=document.activeElement;o.classList.remove('hidden');o.firstElementChild.scrollTop=0;$('howClose').focus()}
+  function close(){o.classList.add('hidden');if(opener&&opener.focus)opener.focus()}
+  $('how').addEventListener('click',open);
+  $('howClose').addEventListener('click',close);
+  o.addEventListener('click',function(e){if(e.target===o)close()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!o.classList.contains('hidden'))close()});
+})();
 
 /* ---------- start: opened through an invite link? ---------- */
 var q=location.search.match(/[?&]room=([A-Za-z0-9]{4,12})/);
