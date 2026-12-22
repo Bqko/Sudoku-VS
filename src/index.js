@@ -5,6 +5,8 @@ import { BOTS, botChoose } from "./bot.js";
 const TURN_MS = 30000;
 const GRACE_MS = 300; // small allowance for network delay
 const GIVENS = 30;    // number of pre-filled cells (medium)
+const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
+const DRAW_MS = 7500;   // slot-machine draw that picks who starts
 const MAX_MISSES = 3; // consecutive missed turns before a silent player is treated as gone
 
 // Static files (public/) are served by Cloudflare automatically.
@@ -35,7 +37,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.players = [null, null]; // { token, name, ws }
     this.slotOf = new Map();     // ws -> slot
-    this.phase = "waiting";      // waiting | playing | over
+    this.phase = "waiting";      // waiting | grace | draw | playing | over
     this.game = null;
     this.over = null;
     this.rematch = [false, false];
@@ -78,7 +80,7 @@ export class Room extends DurableObject {
         this.move(slot, m.i, m.n);
         break;
       case "resign":
-        if (this.phase === "playing") this.finish(slot, "resigned");
+        if (this.phase === "playing" || this.phase === "grace") this.finish(slot, "resigned");
         break;
       case "rematch":
         if (this.phase === "over") {
@@ -124,6 +126,9 @@ export class Room extends DurableObject {
     const ready = (p) => p && (p.ws || p.bot);
     if (this.phase === "waiting" && ready(this.players[0]) && ready(this.players[1])) this.startGame();
     else if (this.phase === "playing" && !this.timer) this.beginTurn(); // resume a paused game
+    else if ((this.phase === "grace" || this.phase === "draw") && !this.timer) {
+      this.startPhase(this.phase, this.phase === "grace" ? PREP_MS : DRAW_MS); // resume a paused start
+    }
     else this.broadcast();
   }
 
@@ -135,7 +140,7 @@ export class Room extends DurableObject {
     if (p && p.ws === ws) {
       p.ws = null;
       // Against the computer, pause everything while the human is away.
-      if (this.bot && this.phase === "playing" && !this.anyConnected()) {
+      if (this.bot && this.phase !== "waiting" && this.phase !== "over" && !this.anyConnected()) {
         clearTimeout(this.timer);
         this.timer = null;
         this.clearBot();
@@ -152,7 +157,7 @@ export class Room extends DurableObject {
       given: puz.map((v) => v > 0),
       owner: puz.map(() => -1),
       scores: [0, 0],
-      turn: this.round % 2, // the starting player alternates each rematch
+      turn: Math.random() < 0.5 ? 0 : 1, // decided now, revealed by the slot-machine draw
       deadline: 0,
       seq: 0,
       last: null,
@@ -160,10 +165,29 @@ export class Room extends DurableObject {
     };
     this.round++;
     this.misses = [0, 0];
-    this.phase = "playing";
     this.over = null;
     this.rematch = [false, false];
-    this.beginTurn();
+    this.startPhase("grace", PREP_MS);
+  }
+
+  // grace -> draw -> playing. Each phase has its own countdown.
+  startPhase(phase, ms) {
+    clearTimeout(this.timer);
+    this.timer = null;
+    this.clearBot();
+    const g = this.game;
+    this.phase = phase;
+    g.seq++;
+    g.deadline = Date.now() + ms;
+    // If both players are gone, pause instead of running the clock.
+    if (this.anyConnected()) {
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        if (phase === "grace") this.startPhase("draw", DRAW_MS);
+        else this.beginTurn();
+      }, ms);
+    }
+    this.broadcast();
   }
 
   anyConnected() {
@@ -175,6 +199,7 @@ export class Room extends DurableObject {
     this.timer = null;
     this.clearBot();
     const g = this.game;
+    this.phase = "playing";
     g.seq++;
     g.deadline = Date.now() + TURN_MS;
     // If both players are gone, pause instead of passing turns forever.
@@ -284,10 +309,10 @@ export class Room extends DurableObject {
           given: g.given,
           owner: g.owner,
           scores: g.scores,
-          turn: g.turn,
+          turn: this.phase === "grace" ? -1 : g.turn, // hidden until the draw
           last: g.last,
           log: g.log,
-          remaining: this.phase === "playing" ? Math.max(0, g.deadline - Date.now()) : 0,
+          remaining: this.phase === "playing" || this.phase === "grace" || this.phase === "draw" ? Math.max(0, g.deadline - Date.now()) : 0,
         });
       }
       this.sendTo(s, msg);

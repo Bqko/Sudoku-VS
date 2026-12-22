@@ -102,6 +102,37 @@ button{font:inherit;cursor:pointer}
 .over .big{font-size:2rem;font-weight:800;margin:6px 0}
 .over p{margin:4px 0;color:var(--mut)}
 
+/* grace period + slot-machine draw */
+#draw{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:dfade .35s ease-out both}
+@keyframes dfade{from{opacity:0}to{opacity:1}}
+.slot{position:relative;width:min(380px,100%);padding:14px 16px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f,0 0 40px rgba(0,0,0,.5);text-align:center}
+.lamps{height:12px;margin:-2px -4px 12px;background:repeating-linear-gradient(90deg,#ffd21f 0 10px,#8a5a00 10px 20px);background-size:20px 100%;border:3px solid #1d1d1f;animation:lamp .7s steps(1) infinite}
+@keyframes lamp{0%{background-position:0 0}50%{background-position:10px 0}}
+#dTitle{font-family:"Press Start 2P",monospace;font-size:.78rem;line-height:1.6;margin:0 0 12px;min-height:3.2em;display:flex;align-items:center;justify-content:center}
+.reelwrap{position:relative;margin-right:30px}
+.reel{position:relative;height:192px;overflow:hidden;border:4px solid #1d1d1f;border-radius:8px;background:#fffdf5}
+.reel::before,.reel::after{content:"";position:absolute;left:0;right:0;height:64px;z-index:2;pointer-events:none}
+.reel::before{top:0;background:linear-gradient(#1d1d1f55,transparent)}
+.reel::after{bottom:0;background:linear-gradient(transparent,#1d1d1f55)}
+.strip{position:absolute;left:0;right:0;top:0;will-change:transform}
+.ritem{height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.ritem small{font-family:"Press Start 2P",monospace;font-size:.5rem;opacity:.8}
+.ritem b{font-size:1.35rem;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ritem.r0{color:#d9480f}.ritem.r1{color:#1971c2}
+.payline{position:absolute;left:0;right:0;top:64px;height:64px;z-index:3;pointer-events:none;border-top:3px solid #c92a2a;border-bottom:3px solid #c92a2a}
+.payline::before,.payline::after{position:absolute;top:50%;margin-top:-.62em;font-size:1.2rem;line-height:1;color:#c92a2a}
+.payline::before{content:"\25B6";left:-24px}.payline::after{content:"\25C0";right:-24px;display:none}
+.reel.win{animation:winflash .36s steps(1) 6}
+@keyframes winflash{0%{background:#fffdf5}50%{background:#ffe45c}}
+.lever{position:absolute;right:-30px;top:20px;width:20px;height:120px}
+.lever i{position:absolute;left:8px;top:22px;width:6px;height:78px;background:#1d1d1f;border-radius:3px}
+.lever b{position:absolute;left:0;top:0;width:22px;height:22px;border:3px solid #1d1d1f;border-radius:50%;background:#e03131}
+.dres{margin-top:16px;display:grid;grid-template-columns:auto 1fr;gap:8px 12px;text-align:left;align-items:center;font-size:1rem}
+.dres span{font-family:"Press Start 2P",monospace;font-size:.55rem}
+.dres b{padding:6px 10px;border:3px solid #1d1d1f;border-radius:8px;background:#fffdf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:2.1em}
+.dres b.r0{color:#d9480f}.dres b.r1{color:#1971c2}
+@media (prefers-reduced-motion:reduce){.lamps,.reel.win,#draw{animation:none}}
+
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 @media (max-width:1099px){
@@ -190,12 +221,26 @@ button{font:inherit;cursor:pointer}
   <button class="ghost" id="toMenu">Main menu</button>
 </section>
 </main>
+<div id="draw" class="hidden" role="dialog" aria-modal="true" aria-label="Choosing who goes first">
+  <div class="slot">
+    <div class="lamps"></div>
+    <h2 id="dTitle">Who goes first?</h2>
+    <div class="reelwrap">
+      <div class="reel" id="dReel"><div class="strip" id="dStrip"></div><div class="payline"></div></div>
+      <div class="lever" id="dLever"><i></i><b></b></div>
+    </div>
+    <div class="dres" aria-live="polite">
+      <span>1st</span><b id="dFirst">…</b>
+      <span>2nd</span><b id="dSecond">…</b>
+    </div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var TURN=30;
+var TURN=30,PREP=40,DRAWMS=7500;
 
 /* ---------- sound effects (synthesized with the Web Audio API, no audio files) ---------- */
 var SFX=(function(){
@@ -221,7 +266,29 @@ var SFX=(function(){
     o.connect(g);g.connect(master);
     o.start(t0);o.stop(t0+dur+.03);
   }
+  // short burst of filtered noise (mechanical thunks and clacks)
+  function noise(t,dur,vol,f){
+    var n=Math.max(1,Math.floor(ctx.sampleRate*dur)),buf=ctx.createBuffer(1,n,ctx.sampleRate),d=buf.getChannelData(0);
+    for(var i=0;i<n;i++)d[i]=Math.random()*2-1;
+    var src=ctx.createBufferSource(),flt=ctx.createBiquadFilter(),g=ctx.createGain();
+    src.buffer=buf;flt.type='bandpass';flt.frequency.value=f;flt.Q.value=.9;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    src.connect(flt);flt.connect(g);g.connect(master);
+    src.start(t);src.stop(t+dur+.02);
+  }
   var sounds={
+    // slot machine: ratchet clicks as the lever is pulled down, then a clunk
+    lever:function(t){for(var k=0;k<6;k++)tone('square',760-k*70,520-k*40,t+k*.04,.03,.1);tone('square',120,50,t+.28,.16,.3);noise(t+.28,.1,.5,350)},
+    // slot machine: one tick for every symbol that passes the payline (u = 0..1 progress, pitch falls as the reel slows)
+    tick:function(t,u){var f=1350+Math.random()*160-(u||0)*380;tone('square',f,f*.6,t,.03,.085)},
+    // slot machine: the reel locks into place
+    stop:function(t){tone('square',190,60,t,.22,.32);noise(t,.12,.6,280);tone('triangle',1568,1568,t+.05,.2,.12)},
+    // slot machine: winner fanfare with a shower of coins
+    win:function(t){
+      [523,659,784,1047,1319,1568].forEach(function(f,k){tone('triangle',f,f,t+k*.09,.22,.22);tone('square',f*2,f*2,t+k*.09,.1,.05)});
+      [1047,1319,1568].forEach(function(f){tone('triangle',f,f,t+.62,.7,.17)});
+      for(var k=0;k<9;k++){var f=1800+Math.random()*1800;tone('sine',f,f*1.1,t+.7+k*.07,.12,.1)}
+    },
     // short soft "tick" for every button
     click:function(t){tone('square',950,520,t,.05,.12)},
     // bright two-note ding: a correct number was placed
@@ -231,10 +298,10 @@ var SFX=(function(){
     // coin "ching": the star lands in the player's box
     collect:function(t){tone('square',988,988,t,.07,.13);tone('square',1319,1319,t+.07,.3,.13)}
   };
-  function play(name,delay){
+  function play(name,delay,arg){
     try{
       if(!init())return;
-      sounds[name](ctx.currentTime+(delay||0));
+      sounds[name](ctx.currentTime+(delay||0),arg);
     }catch(e){}
   }
   return {play:play,unlock:init};
@@ -319,7 +386,8 @@ function handle(m){
   if(m.board)pruneNotes();
   if(fresh)oppSel=-1;
   if(fresh&&S.phase==='playing')reportSel();
-  var anim=(S.phase==='playing'||S.phase==='over')&&S.log?syncLog():false;
+  var anim=S.phase!=='waiting'&&S.log?syncLog():false;
+  if(S.phase==='draw')startDraw();else stopDraw();
   // let the last star land before the result screen replaces the board
   if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},2800)}
   render();
@@ -406,7 +474,7 @@ function digitDone(n){return digitCount(n)>=9}
 function reportSel(){send({t:'sel',i:(isMyTurn()&&emptySel())?sel:-1})}
 
 function onCell(e){
-  if(!S||S.phase!=='playing')return;
+  if(!S||(S.phase!=='playing'&&S.phase!=='grace'))return;
   sel=+e.currentTarget.dataset.i;
   reportSel();render();
 }
@@ -430,6 +498,7 @@ $('clearN').addEventListener('click',clearNotes);
 
 /* ----- star log + animations ----- */
 function resetAnim(){
+  stopDraw();drawGid=null;
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
@@ -570,9 +639,10 @@ function renderGame(){
     paintScore(p);
     $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
   }
-  $('turnTxt').textContent=mine?'Your turn':S.names[S.turn]+'’s turn';
-  $('turnTxt').style.color=S.turn?'var(--p2)':'var(--p1)';
-  $('fill').style.background=S.turn?'var(--p2)':'var(--p1)';
+  var grace=S.phase==='grace',drawing=S.phase==='draw',pre=grace||drawing;
+  $('turnTxt').textContent=grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
+  $('turnTxt').style.color=pre?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
+  $('fill').style.background=pre?'#f0a500':(S.turn?'var(--p2)':'var(--p1)');
   var empty=0;for(i=0;i<81;i++)if(!S.board[i])empty++;
   $('left').textContent=empty+' left';
   var act=notesActive(),ok=emptySel()&&(act||canMove());
@@ -580,8 +650,8 @@ function renderGame(){
   var nb=$('notesBtn');
   nb.classList.toggle('on',act);nb.setAttribute('aria-pressed',act);
   nb.textContent='✏️ Notes: '+(act?'on':'off');
-  nb.disabled=S.phase==='playing'&&!mine; // while waiting, numbers are always notes
-  nb.title=nb.disabled?'While your opponent plays, numbers you enter are saved as notes':'';
+  nb.disabled=(S.phase==='playing'&&!mine)||pre; // while waiting, numbers are always notes
+  nb.title=nb.disabled?(pre?'Numbers can’t be entered until the game starts':'While your opponent plays, numbers you enter are saved as notes'):'';
   padBtns.forEach(function(b,k){
     var done=cnt[k+1]>=9; // all nine of this number are on the board
     b.classList.toggle('done',done);
@@ -599,21 +669,83 @@ function renderGame(){
         :S.last.why==='wrong'?who+' entered a wrong number (0 stars). '
         :who+' ran out of time (0 stars). ';
     }
-    t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'… you can write notes meanwhile.';
+    if(pre)t='Grace period: write notes in any empty cell. Numbers can’t be entered until the game starts.';
+    else t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'… you can write notes meanwhile.';
   }
   $('msg').textContent=t;
   tick();
 }
 function tick(){
-  if(!S||S.phase!=='playing')return;
+  if(!S||(S.phase!=='playing'&&S.phase!=='grace'))return;
   var rem=Math.max(0,(S.at-performance.now())/1000);
-  $('fill').style.width=(rem/TURN*100)+'%';
+  $('fill').style.width=(rem/(S.phase==='grace'?PREP:TURN)*100)+'%';
   $('secs').textContent=Math.ceil(rem)+'s';
 }
 setInterval(tick,100);
 
+/* ---------- slot-machine draw: who goes first ---------- */
+var drawGid=null,drawTok=0,ROW=64;
+function stopDraw(){drawTok++;var o=$('draw');if(o)o.classList.add('hidden')}
+function startDraw(){
+  if(drawGid===S.gid)return;
+  drawGid=S.gid;
+  var tok=++drawTok,first=S.turn,second=1-first,names=S.names,you=S.you;
+  function label(p){return names[p]+(p===you?' (you)':'')}
+  var T=36;if(T%2!==first)T++; // item k shows player k % 2, so the reel must stop on an item of the winner's parity
+  var strip=$('dStrip'),reel=$('dReel');
+  strip.innerHTML='';
+  for(var k=0;k<=T+1;k++){
+    var it=document.createElement('div');it.className='ritem r'+(k%2);
+    var sm=document.createElement('small');sm.textContent=k%2?'Player II':'Player I';
+    var nm=document.createElement('b');nm.textContent=label(k%2);
+    it.appendChild(sm);it.appendChild(nm);strip.appendChild(it);
+  }
+  function setPos(pos){strip.style.transform='translateY('+(-(pos-1)*ROW)+'px)'}
+  setPos(0);
+  reel.classList.remove('win');
+  $('dTitle').textContent='Who goes first?';
+  $('dFirst').textContent='…';$('dSecond').textContent='…';
+  $('dFirst').className='';$('dSecond').className='';
+  $('draw').classList.remove('hidden');
+
+  function reveal(sound){
+    if(tok!==drawTok)return;
+    setPos(T);
+    $('dFirst').textContent=label(first);$('dFirst').className='r'+first;
+    $('dSecond').textContent=label(second);$('dSecond').className='r'+second;
+    $('dTitle').textContent=first===you?'You go first!':names[first]+' goes first!';
+    if(canAnim)reel.classList.add('win');
+    if(sound)SFX.play('win');
+  }
+  // joined late (page refreshed or reconnected during the draw): just show the result
+  if(!canAnim||S.remaining<DRAWMS-1200){reveal(false);return}
+
+  var LEAD=700,SPIN=4600,lever=$('dLever').lastElementChild;
+  setTimeout(function(){
+    if(tok!==drawTok)return;
+    SFX.play('lever');
+    lever.animate([{transform:'translateY(0)'},{transform:'translateY(70px)'},{transform:'translateY(0)'}],{duration:420,easing:'ease-in-out'});
+  },250);
+  var t0=performance.now()+LEAD,lastF=0,lastTick=0;
+  function frame(now){
+    if(tok!==drawTok)return;
+    var el=now-t0;
+    if(el<0){requestAnimationFrame(frame);return}
+    var u=Math.min(1,el/SPIN),pos=T*(1-Math.pow(1-u,3.2));
+    setPos(pos);
+    var f=Math.floor(pos);
+    if(f>lastF){lastF=f;if(now-lastTick>28){lastTick=now;SFX.play('tick',0,u)}}
+    if(u<1)requestAnimationFrame(frame);
+    else{
+      setPos(T);SFX.play('stop');
+      setTimeout(function(){reveal(true)},350);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+
 document.addEventListener('keydown',function(e){
-  if(!S||S.phase!=='playing'||e.target.tagName==='INPUT')return;
+  if(!S||(S.phase!=='playing'&&S.phase!=='grace')||e.target.tagName==='INPUT')return;
   if(e.key>='1'&&e.key<='9'){enter(+e.key);return}
   if(e.key==='n'||e.key==='N'){if(isMyTurn())setNotesMode(!notesMode);return}
   if(sel<0)return;
