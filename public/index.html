@@ -72,8 +72,8 @@ button{font:inherit;cursor:pointer}
 #fill{height:100%;width:100%;background:var(--p1)}
 .info{display:flex;justify-content:space-between;font-size:.9rem;margin-bottom:10px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.85);color:#3a3935}
 #turnTxt{font-weight:700}
-#board{display:grid;grid-template-columns:repeat(9,1fr);border:3px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--card);aspect-ratio:1;user-select:none}
-.c{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);font-size:clamp(1rem,5.5vw,1.6rem);cursor:pointer;min-width:0}
+#board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));border:3px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--card);aspect-ratio:1;user-select:none}
+.c{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);font-size:clamp(1rem,5.5vw,1.6rem);cursor:pointer;min-width:0;min-height:0;overflow:hidden}
 .c:nth-child(9n+3),.c:nth-child(9n+6){border-right:2px solid var(--thick)}
 .c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--thick)}
 .c.g{color:var(--given);font-weight:700}
@@ -101,6 +101,17 @@ button{font:inherit;cursor:pointer}
 .over{text-align:center}
 .over .big{font-size:2rem;font-weight:800;margin:6px 0}
 .over p{margin:4px 0;color:var(--mut)}
+
+/* grace period announcement */
+#intro{position:fixed;left:0;right:0;top:20%;z-index:70;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
+.ibox{width:min(420px,100%);padding:16px 18px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;text-align:center;box-shadow:0 8px 0 #1d1d1f,0 0 36px rgba(0,0,0,.45)}
+.ibox h2{margin:0 0 8px;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.5;color:#c2410c}
+.ibox p{margin:0;font-size:1rem;line-height:1.4}
+.ibox .isecs{margin-top:10px;font-family:"Press Start 2P",monospace;font-size:.7rem}
+.gbar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:0 0 8px;padding:8px 12px;border:3px solid #1d1d1f;border-radius:10px;background:#f0a500;color:#1d1d1f;font-size:.9rem;animation:gpulse 1.4s ease-in-out infinite}
+.gbar b{font-family:"Press Start 2P",monospace;font-size:.6rem}
+@keyframes gpulse{50%{background:#ffd166}}
+@media (prefers-reduced-motion:reduce){.gbar{animation:none}}
 
 /* grace period + slot-machine draw */
 #draw{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:dfade .35s ease-out both}
@@ -197,6 +208,7 @@ button{font:inherit;cursor:pointer}
       <ul class="plog" id="log0"></ul>
     </aside>
     <div class="center">
+      <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">40</b>s</span></div>
       <div id="board"></div>
       <div class="pad" id="pad"></div>
       <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
@@ -221,6 +233,13 @@ button{font:inherit;cursor:pointer}
   <button class="ghost" id="toMenu">Main menu</button>
 </section>
 </main>
+<div id="intro" class="hidden" role="status" aria-live="assertive">
+  <div class="ibox">
+    <h2>Grace period started!</h2>
+    <p>The game hasn’t started yet. Write notes in any empty cell. You can’t enter numbers until the draw is over.</p>
+    <div class="isecs" id="introSecs"></div>
+  </div>
+</div>
 <div id="draw" class="hidden" role="dialog" aria-modal="true" aria-label="Choosing who goes first">
   <div class="slot">
     <div class="lamps"></div>
@@ -277,6 +296,8 @@ var SFX=(function(){
     src.start(t);src.stop(t+dur+.02);
   }
   var sounds={
+    // grace period announcement: two-note bell
+    bell:function(t){tone('triangle',784,784,t,.3,.28);tone('triangle',1047,1047,t+.16,.5,.28);tone('sine',2094,2094,t+.16,.3,.08)},
     // slot machine: ratchet clicks as the lever is pulled down, then a clunk
     lever:function(t){for(var k=0;k<6;k++)tone('square',760-k*70,520-k*40,t+k*.04,.03,.1);tone('square',120,50,t+.28,.16,.3);noise(t+.28,.1,.5,350)},
     // slot machine: one tick for every symbol that passes the payline (u = 0..1 progress, pitch falls as the reel slows)
@@ -388,6 +409,7 @@ function handle(m){
   if(fresh&&S.phase==='playing')reportSel();
   var anim=S.phase!=='waiting'&&S.log?syncLog():false;
   if(S.phase==='draw')startDraw();else stopDraw();
+  if(S.phase==='grace')announceGrace();else stopIntro();
   // let the last star land before the result screen replaces the board
   if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},2800)}
   render();
@@ -498,7 +520,7 @@ $('clearN').addEventListener('click',clearNotes);
 
 /* ----- star log + animations ----- */
 function resetAnim(){
-  stopDraw();drawGid=null;
+  stopDraw();drawGid=null;stopIntro();graceGid=null;
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
@@ -640,6 +662,7 @@ function renderGame(){
     $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
   }
   var grace=S.phase==='grace',drawing=S.phase==='draw',pre=grace||drawing;
+  $('graceBar').classList.toggle('hidden',!grace);
   $('turnTxt').textContent=grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
   $('turnTxt').style.color=pre?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
   $('fill').style.background=pre?'#f0a500':(S.turn?'var(--p2)':'var(--p1)');
@@ -680,8 +703,31 @@ function tick(){
   var rem=Math.max(0,(S.at-performance.now())/1000);
   $('fill').style.width=(rem/(S.phase==='grace'?PREP:TURN)*100)+'%';
   $('secs').textContent=Math.ceil(rem)+'s';
+  if(S.phase==='grace'){$('graceSecs').textContent=Math.ceil(rem);$('introSecs').textContent=Math.ceil(rem)+' seconds left'}
 }
 setInterval(tick,100);
+
+/* ---------- grace period announcement ---------- */
+var graceGid=null,introTok=0;
+function stopIntro(){introTok++;var o=$('intro');if(o)o.classList.add('hidden')}
+function announceGrace(){
+  if(graceGid===S.gid)return;
+  graceGid=S.gid;
+  if(S.remaining<PREP*1000-3000)return; // joined mid-way (refresh): the banner above the board is enough
+  var tok=++introTok,o=$('intro'),box=o.firstElementChild;
+  o.classList.remove('hidden');
+  SFX.play('bell');
+  if(canAnim){
+    box.animate([
+      {opacity:0,transform:'scale(.6)',offset:0},
+      {opacity:1,transform:'scale(1.08)',offset:.12},
+      {opacity:1,transform:'scale(1)',offset:.2},
+      {opacity:1,transform:'scale(1)',offset:.88},
+      {opacity:0,transform:'scale(.95)',offset:1}
+    ],{duration:4200,easing:'ease-out'});
+  }
+  setTimeout(function(){if(tok===introTok)o.classList.add('hidden')},4200);
+}
 
 /* ---------- slot-machine draw: who goes first ---------- */
 var drawGid=null,drawTok=0,ROW=64;
