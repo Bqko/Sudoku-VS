@@ -5,10 +5,12 @@ import { BOTS, botChoose } from "./bot.js";
 const TURN_MS = 30000;
 const GRACE_MS = 300; // small allowance for network delay
 const GIVENS = 30;    // number of pre-filled cells (medium)
-const PREP_MS = 45000;  // grace period before the game: notes only, no numbers
+const INTRO_MS = 5000;  // the "grace period started" message; the grace timer starts after it
+const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
-// One power-up square is on the board at a time (the same square for both players). Whoever answers it
-// correctly gets the effect. `every` = how many turns it stays before it jumps to a new square (and a
+// Bonus squares are on the board for both players (same squares for everyone). Whoever answers one
+// correctly gets the effect. How many are on the board depends on the empty squares left (bonusTarget).
+// Every bonus has its own timer: `every` = how many turns it stays before it jumps to a new square (and a
 // new random kind is rolled); `weight` = how likely that kind is to appear.
 // To add a new one: list it here, handle it in move(), and give it an icon in public/index.html.
 const BOARD_POWERUPS = {
@@ -21,6 +23,12 @@ const BOARD_POWERUPS = {
 // and only comes from here.
 const MYSTERY_ODDS = { steal: 30, chance: 30, stars2: 25, double: 15 };
 const STEAL_AMOUNT = 15;
+// How many bonus squares the board shows: more than 40 empty squares -> 3, 20 to 40 -> 2, fewer than 20 -> 1.
+function bonusTarget(empty) { return empty > 40 ? 3 : empty >= 20 ? 2 : 1; }
+// For playtesting only. Leave both as null for the real game.
+//   bonusTypes:   e.g. ["mystery"] makes only Mystery Boxes appear
+//   mysteryPrize: e.g. "double" makes every Mystery Box give a Double Turn
+const TEST = { bonusTypes: null, mysteryPrize: null };
 function roll(table, key = "weight") {
   const entries = Object.entries(table).map(([k, v]) => [k, typeof v === "number" ? v : v[key]]);
   let r = Math.random() * entries.reduce((a, [, w]) => a + w, 0);
@@ -57,7 +65,7 @@ export class Room extends DurableObject {
     super(ctx, env);
     this.players = [null, null]; // { token, name, ws }
     this.slotOf = new Map();     // ws -> slot
-    this.phase = "waiting";      // waiting | grace | draw | playing | over
+    this.phase = "waiting";      // waiting | intro | grace | draw | playing | over
     this.game = null;
     this.over = null;
     this.rematch = [false, false];
@@ -100,7 +108,7 @@ export class Room extends DurableObject {
         this.move(slot, m.i, m.n);
         break;
       case "resign":
-        if (this.phase === "playing" || this.phase === "grace") this.finish(slot, "resigned");
+        if (this.phase === "playing" || this.phase === "grace" || this.phase === "intro") this.finish(slot, "resigned");
         break;
       case "rematch":
         if (this.phase === "over") {
@@ -146,8 +154,8 @@ export class Room extends DurableObject {
     const ready = (p) => p && (p.ws || p.bot);
     if (this.phase === "waiting" && ready(this.players[0]) && ready(this.players[1])) this.startGame();
     else if (this.phase === "playing" && !this.timer) this.beginTurn(); // resume a paused game
-    else if ((this.phase === "grace" || this.phase === "draw") && !this.timer) {
-      this.startPhase(this.phase, this.phase === "grace" ? PREP_MS : DRAW_MS); // resume a paused start
+    else if ((this.phase === "intro" || this.phase === "grace" || this.phase === "draw") && !this.timer) {
+      this.startPhase(this.phase, { intro: INTRO_MS, grace: PREP_MS, draw: DRAW_MS }[this.phase]); // resume a paused start
     }
     else this.broadcast();
   }
@@ -173,8 +181,8 @@ export class Room extends DurableObject {
     const { sol, puz } = makePuzzle(GIVENS);
     this.game = {
       sol,
-      pu: puz.map(() => 0), // the single power-up square (same for both players)
-      puLeft: 0,
+      pu: puz.map(() => 0), // square -> bonus kind (derived from `bonus`, used by the bot and the client)
+      bonus: [],            // [{ cell, type, left }] every bonus on the board with its own countdown
       shield: [false, false], // Second Chance charges
       board: puz.slice(),
       given: puz.map((v) => v > 0),
@@ -186,35 +194,72 @@ export class Room extends DurableObject {
       last: null,
       log: [], // every turn so far: { slot, pts, why, i }
     };
-    this.placePowerUp();
+    this.fixBonuses();
     this.round++;
     this.misses = [0, 0];
     this.over = null;
     this.rematch = [false, false];
-    this.startPhase("grace", PREP_MS);
+    this.startPhase("intro", INTRO_MS);
   }
 
-  // Put the power-up on a random empty square (never the one it is leaving) and restart the countdown.
-  placePowerUp() {
+  // ---- bonus squares ----
+  syncPu() {
     const g = this.game;
-    const old = g.pu.findIndex((v) => v);
     g.pu.fill(0);
-    const kind = roll(BOARD_POWERUPS);
-    g.puLeft = BOARD_POWERUPS[kind].every;
-    const free = [];
-    g.board.forEach((v, i) => { if (!v && i !== old) free.push(i); });
-    if (!free.length && old >= 0 && !g.board[old]) free.push(old); // only one square left
-    if (!free.length) return;
-    g.pu[free[Math.floor(Math.random() * free.length)]] = kind;
+    g.bonus.forEach((b) => { g.pu[b.cell] = b.type; });
   }
 
-  // Called after every finished turn (correct, wrong or timed out): every few turns the square moves.
+  // A random kind that is not already on the board (so the squares are easy to tell apart).
+  rollType() {
+    const g = this.game;
+    const pool = TEST.bonusTypes
+      ? Object.fromEntries(TEST.bonusTypes.map((k) => [k, BOARD_POWERUPS[k]]))
+      : BOARD_POWERUPS;
+    const used = new Set(g.bonus.map((b) => b.type));
+    let avail = Object.fromEntries(Object.entries(pool).filter(([k]) => !used.has(k)));
+    if (!Object.keys(avail).length) avail = pool;
+    return roll(avail);
+  }
+
+  // Put a new bonus on a random empty square that has no bonus yet (not `avoid`, if there is any other choice).
+  addBonus(avoid = -1) {
+    const g = this.game;
+    const taken = new Set(g.bonus.map((b) => b.cell));
+    const free = [];
+    g.board.forEach((v, i) => { if (!v && !taken.has(i) && i !== avoid) free.push(i); });
+    if (!free.length && avoid >= 0 && !g.board[avoid] && !taken.has(avoid)) free.push(avoid);
+    if (!free.length) return false;
+    const type = this.rollType();
+    g.bonus.push({ cell: free[Math.floor(Math.random() * free.length)], type, left: BOARD_POWERUPS[type].every });
+    return true;
+  }
+
+  // Keep the number of bonuses in line with how many squares are still empty.
+  fixBonuses() {
+    const g = this.game;
+    const want = bonusTarget(g.board.filter((v) => !v).length);
+    while (g.bonus.length > want) {
+      let k = 0; // drop the one that was about to move anyway
+      g.bonus.forEach((b, j) => { if (b.left < g.bonus[k].left) k = j; });
+      g.bonus.splice(k, 1);
+    }
+    while (g.bonus.length < want && this.addBonus()) { /* fill up */ }
+    this.syncPu();
+  }
+
+  // Called after every finished turn (correct, wrong or timed out): each bonus counts down on its own
+  // and jumps to a new square (with a new random kind) when its time is up.
   turnDone() {
     const g = this.game;
-    if (--g.puLeft <= 0) this.placePowerUp();
+    for (const b of [...g.bonus]) {
+      if (--b.left > 0) continue;
+      g.bonus.splice(g.bonus.indexOf(b), 1);
+      this.addBonus(b.cell);
+    }
+    this.syncPu();
   }
 
-  // grace -> draw -> playing. Each phase has its own countdown.
+  // intro -> grace -> draw -> playing. Each phase has its own countdown.
   startPhase(phase, ms) {
     clearTimeout(this.timer);
     this.timer = null;
@@ -227,7 +272,8 @@ export class Room extends DurableObject {
     if (this.anyConnected()) {
       this.timer = setTimeout(() => {
         this.timer = null;
-        if (phase === "grace") this.startPhase("draw", DRAW_MS);
+        if (phase === "intro") this.startPhase("grace", PREP_MS);
+        else if (phase === "grace") this.startPhase("draw", DRAW_MS);
         else this.beginTurn();
       }, ms);
     }
@@ -314,7 +360,7 @@ export class Room extends DurableObject {
     const rem = Math.max(0, g.deadline - Date.now());
     let pts = Math.round(10 + (90 * rem) / TURN_MS);
     const kind = g.pu[i] || null;                          // the power-up on this square, if any
-    const effect = kind === "mystery" ? roll(MYSTERY_ODDS) : kind; // what it actually does
+    const effect = kind === "mystery" ? (TEST.mysteryPrize || roll(MYSTERY_ODDS)) : kind; // what it actually does
     if (effect === "stars2") pts *= 2;
     g.board[i] = n;
     g.owner[i] = slot;
@@ -323,7 +369,7 @@ export class Room extends DurableObject {
     if (kind) {
       g.last.pu = kind;
       if (effect !== kind) g.last.got = effect; // what the Mystery Box gave
-      g.pu[i] = 0;
+      g.bonus = g.bonus.filter((b) => b.cell !== i); // collected
     }
     if (effect === "steal") {
       const take = Math.min(STEAL_AMOUNT, g.scores[1 - slot]);
@@ -338,8 +384,8 @@ export class Room extends DurableObject {
     if (g.board.every((v) => v)) return this.finish(-1, "solved");
     // Double Turn: the opponent's turn is skipped, so the same player goes again.
     if (effect !== "double") g.turn = 1 - slot;
-    if (kind) this.placePowerUp(); // collected: a new one appears somewhere else right away
-    else this.turnDone();
+    this.turnDone();   // the other bonuses count down (the collected one is already gone)
+    this.fixBonuses(); // a new one appears right away, unless fewer squares are left
     this.beginTurn();
   }
 
@@ -383,13 +429,13 @@ export class Room extends DurableObject {
           given: g.given,
           owner: g.owner,
           pu: g.pu,
-          puLeft: g.puLeft,
+          bonus: g.bonus,
           shield: g.shield,
           scores: g.scores,
-          turn: this.phase === "grace" ? -1 : g.turn, // hidden until the draw
+          turn: this.phase === "grace" || this.phase === "intro" ? -1 : g.turn, // hidden until the draw
           last: g.last,
           log: g.log,
-          remaining: this.phase === "playing" || this.phase === "grace" || this.phase === "draw" ? Math.max(0, g.deadline - Date.now()) : 0,
+          remaining: ["playing", "intro", "grace", "draw"].includes(this.phase) ? Math.max(0, g.deadline - Date.now()) : 0,
         });
       }
       this.sendTo(s, msg);

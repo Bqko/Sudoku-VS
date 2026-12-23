@@ -104,6 +104,20 @@ button{font:inherit;cursor:pointer}
 .over .big{font-size:2rem;font-weight:800;margin:6px 0}
 .over p{margin:4px 0;color:var(--mut)}
 
+/* victory screen */
+#end.win{max-width:560px}
+.vscore{display:flex;align-items:center;justify-content:center;gap:12px;margin:10px 0 14px;font-family:"Press Start 2P",monospace}
+.vscore .vs{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;max-width:40%}
+.vscore .lbl{font-size:.55rem;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vscore .val{display:flex;align-items:center;gap:6px;font-size:1.5rem}
+.vscore .val .px{width:22px;height:22px}
+.vscore .me{color:var(--p1)}.vscore .opp{color:var(--p2)}
+.vscore .vvs{font-size:.7rem;color:var(--mut)}
+.vbox{position:relative;width:min(300px,86%);margin:0 auto;border:5px solid #1d1d1f;border-radius:12px;overflow:hidden;background:linear-gradient(#3b2a8c,#c2255c);box-shadow:0 7px 0 #1d1d1f}
+.vbox canvas{display:block;width:176px;height:240px;margin:14px auto 0;image-rendering:pixelated}
+.vfloor{height:24px;margin-top:-2px;border-top:4px solid #1d1d1f;background:repeating-linear-gradient(90deg,#3d2b8f 0 20px,#2f2170 20px 40px)}
+#confetti{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
+
 /* how to play */
 .mbtn.how{background:#ffd8a8}
 #howto{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.8);overscroll-behavior:contain}
@@ -129,6 +143,8 @@ button{font:inherit;cursor:pointer}
 @keyframes pubob{50%{transform:translateY(-8%)}}
 .pui{display:inline-block;width:20px;height:20px;vertical-align:-5px;background:center/contain no-repeat;image-rendering:pixelated}
 .pui.pu-double{background-image:var(--pu-double)}
+.legend .lrow{margin:3px 0}
+.legend .lleft{color:#6b6860}
 .legend{margin-top:8px;padding:4px 10px;border-radius:8px;background:rgba(255,255,255,.85);color:#3a3935;font-size:.82rem;line-height:1.4;text-align:center}
 .pupop{position:fixed;z-index:65;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px;will-change:transform,opacity}
 .pupop .pui{width:44px;height:44px;filter:drop-shadow(0 3px 0 rgba(0,0,0,.4))}
@@ -176,14 +192,18 @@ button{font:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.gbar,.ibox{animation:none}}
 
 /* grace period + slot-machine draw */
-#draw{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:dfade .35s ease-out both}
+#draw{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px}
+/* only a dim layer here. The blur itself is a plain filter on the page behind (see html.blurred), which the browser draws once and then reuses */
+.dblur{position:absolute;inset:0;background:rgba(8,12,10,.55);animation:dfade .35s ease-out both}
+html.blurred main{filter:blur(5px)}
+html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
 @keyframes dfade{from{opacity:0}to{opacity:1}}
-.slot{position:relative;width:min(380px,100%);padding:14px 16px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f;text-align:center}
+.slot{position:relative;z-index:1;animation:dfade .35s ease-out both;width:min(380px,100%);padding:14px 16px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f;text-align:center}
 .lamps{height:12px;margin:-2px -4px 12px;background:repeating-linear-gradient(90deg,#ffd21f 0 10px,#8a5a00 10px 20px);background-size:20px 100%;border:3px solid #1d1d1f;animation:lamp .7s steps(1) infinite}
 @keyframes lamp{0%{background-position:0 0}50%{background-position:10px 0}}
 #dTitle{font-family:"Press Start 2P",monospace;font-size:.78rem;line-height:1.6;margin:0 0 12px;min-height:3.2em;display:flex;align-items:center;justify-content:center}
 .reelwrap{position:relative;margin-right:30px}
-.reel{position:relative;height:192px;overflow:hidden;border:4px solid #1d1d1f;border-radius:8px;background:#fffdf5}
+.reel{position:relative;contain:paint;height:192px;overflow:hidden;border:4px solid #1d1d1f;border-radius:8px;background:#fffdf5}
 .reel::before,.reel::after{content:"";position:absolute;left:0;right:0;height:64px;z-index:2;pointer-events:none}
 .reel::before{top:0;background:linear-gradient(#1d1d1f55,transparent)}
 .reel::after{bottom:0;background:linear-gradient(transparent,#1d1d1f55)}
@@ -204,7 +224,7 @@ button{font:inherit;cursor:pointer}
 .dres span{font-family:"Press Start 2P",monospace;font-size:.55rem}
 .dres b{padding:6px 10px;border:3px solid #1d1d1f;border-radius:8px;background:#fffdf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:2.1em}
 .dres b.r0{color:#d9480f}.dres b.r1{color:#1971c2}
-@media (prefers-reduced-motion:reduce){.lamps,.reel.win,#draw{animation:none}}
+@media (prefers-reduced-motion:reduce){.lamps,.reel.win,.dblur,.slot{animation:none}}
 
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1d1d1f;color:#fff;padding:10px 16px;border-radius:10px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
@@ -272,9 +292,9 @@ button{font:inherit;cursor:pointer}
       <ul class="plog" id="log0"></ul>
     </aside>
     <div class="center">
-      <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">45</b>s</span></div>
+      <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">40</b>s</span></div>
       <div id="board"></div>
-      <div class="legend hidden" id="legend"><i class="pui" id="legendIcon"></i> <b id="legendName"></b>: <span id="legendTip"></span> <b id="puLeft"></b></div>
+      <div class="legend hidden" id="legend"></div>
       <div class="pad" id="pad"></div>
       <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
       <div class="msg" id="msg"></div>
@@ -294,6 +314,14 @@ button{font:inherit;cursor:pointer}
   <h2 id="endTitle"></h2>
   <div class="big" id="endWin"></div>
   <p id="endScore"></p>
+  <div id="vic" class="hidden">
+    <div class="vscore" aria-live="polite">
+      <div class="vs me"><span class="lbl" id="vicMe">YOU</span><span class="val"><i class="px"></i><b id="vicMeN">0</b></span></div>
+      <div class="vvs">VS</div>
+      <div class="vs opp"><span class="lbl" id="vicOppName"></span><span class="val"><i class="px"></i><b id="vicOppN">0</b></span></div>
+    </div>
+    <div class="vbox" id="vbox"><canvas id="vcanvas" width="22" height="30" aria-label="A boy in a birthday hat dancing"></canvas><div class="vfloor"></div></div>
+  </div>
   <p id="endWhy"></p>
   <button class="primary" id="rematch">Rematch</button>
   <button class="ghost" id="toMenu">Main menu</button>
@@ -322,13 +350,13 @@ button{font:inherit;cursor:pointer}
     </ul>
 
     <h3>BEFORE THE GAME STARTS</h3>
-    <p>There is a <b>45-second grace period</b>. You can write notes, but you can't enter numbers yet. Then a slot machine picks who goes first.</p>
+    <p>There is a <b>40-second grace period</b>. You can write notes, but you can't enter numbers yet. The timer starts right after the "Grace period started" message. Then a slot machine picks who goes first.</p>
 
     <h3>NOTES</h3>
     <p>Your notes are private. While it's your opponent's turn, the numbers you enter become notes. When a number is placed, matching notes in the same row, column and box are cleared for you.</p>
 
     <h3>BONUS SQUARES</h3>
-    <p>One square on the board shows a bonus icon. <b>Answer that square correctly to get the bonus.</b> A wrong guess leaves it there for your opponent. After a few turns it jumps to a new square, and the line under the board tells you how many turns are left.</p>
+    <p>Some squares show a bonus icon. <b>Answer one of those squares correctly to get its bonus.</b> A wrong guess leaves it there for your opponent. There are <b>3 bonuses</b> while more than 40 squares are empty, <b>2 bonuses</b> while 20 to 40 are empty, and <b>1 bonus</b> when fewer than 20 are left. Each bonus jumps to a new square after its own number of turns, and the lines under the board tell you how many turns are left.</p>
 
     <div class="bonus"><i class="pui pu-steal"></i><div><b>Steal Stars</b>Take 15 stars from your opponent.<small>Moves after 3 turns.</small></div></div>
     <div class="bonus"><i class="pui pu-chance"></i><div><b>Second Chance</b>Your next wrong answer doesn't cost you the turn. You can try again.<small>Moves after 4 turns. Used up after one wrong answer.</small></div></div>
@@ -345,6 +373,7 @@ button{font:inherit;cursor:pointer}
 <div id="fail" class="hidden" role="alert"><div class="failbox" id="failBox"><h3 id="failTitle"></h3><p id="failSub"></p></div></div>
 <div id="mys" class="hidden" role="status" aria-live="polite"><div class="mysbox"><h3>MYSTERY BOX</h3><i class="pui big" id="mysIcon"></i><p id="mysLabel"></p></div></div>
 <div id="draw" class="hidden" role="dialog" aria-modal="true" aria-label="Choosing who goes first">
+  <div class="dblur"></div>
   <div class="slot">
     <div class="lamps"></div>
     <h2 id="dTitle">Who goes first?</h2>
@@ -358,12 +387,13 @@ button{font:inherit;cursor:pointer}
     </div>
   </div>
 </div>
+<canvas id="confetti" class="hidden"></canvas>
 <div id="toast"></div>
 
 <script>
 (function(){
 var $=function(i){return document.getElementById(i)};
-var TURN=30,PREP=45,DRAWMS=7500;
+var TURN=30,PREP=40,INTROMS=5000,DRAWMS=7500;
 
 /* ---------- sound effects (synthesized with the Web Audio API, no audio files) ---------- */
 var SFX=(function(){
@@ -426,6 +456,8 @@ var SFX=(function(){
     wrong:function(t){tone('sawtooth',230,150,t,.18,.22);tone('sawtooth',170,100,t+.17,.32,.22)},
     // it is now your turn: friendly two-note ding
     turn:function(t){tone('triangle',880,880,t,.1,.2);tone('triangle',1175,1175,t+.09,.2,.2)},
+    // victory: party horn blast, then the fanfare
+    horn:function(t){tone('sawtooth',320,520,t,.28,.14);tone('square',640,1040,t,.28,.05);tone('sawtooth',420,420,t+.3,.35,.13)},
     // short soft "tick" for every button
     click:function(t){tone('square',950,520,t,.05,.12)},
     // bright two-note ding: a correct number was placed
@@ -465,7 +497,7 @@ nameIn.addEventListener('input',function(){try{localStorage.setItem('sd_name',na
 function myName(){return nameIn.value.trim()}
 
 /* ---------- helpers ---------- */
-function show(id){['menu','playMenu','botMenu','wait','game','end'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)})}
+function show(id){if(id!=='end')stopVictory();['menu','playMenu','botMenu','wait','game','end'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)})}
 var toastT;
 function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on')},2200)}
 function genCode(){
@@ -516,7 +548,7 @@ function handle(m){
   if(m.t==='sel'){if(S&&S.phase==='playing'&&S.turn!==S.you){oppSel=m.i;render()}return}
   if(m.t!=='state')return;
   var fresh=!S||S.seq!==m.seq||S.phase!==m.phase;
-  var prevPu=S&&S.pu&&S.gid===m.gid?S.pu.findIndex(Boolean):-1;
+  var prevCells=S&&S.gid===m.gid?puCells(S):null;
   var prevTurn=S&&S.phase==='playing'&&S.gid===m.gid?S.turn:-2;
   m.at=performance.now()+(m.remaining||0);
   S=m;
@@ -527,14 +559,20 @@ function handle(m){
   if(fresh&&S.phase==='playing')reportSel();
   var anim=S.phase!=='waiting'&&S.log?syncLog():false;
   if(S.phase==='draw')startDraw();else stopDraw();
+  if(S.phase==='intro')announceGrace();else stopIntro();
   if(S.phase==='playing'&&prevTurn!==-2&&prevTurn!==S.turn&&S.turn===S.you)SFX.play('turn',.45);
-  var newPu=S.pu?S.pu.findIndex(Boolean):-1;
-  if(S.phase==='playing'&&prevPu>=0&&newPu>=0&&newPu!==prevPu&&!(S.last&&S.last.pu)){pulseCell(newPu);SFX.play('warp');toast('New bonus: '+PU[S.pu[newPu]].name+'!')}
-  if(S.phase==='grace')announceGrace();else stopIntro();
+  if(S.phase==='playing'&&prevCells){
+    var moved=puCells(S).filter(function(c){return prevCells.indexOf(c)<0});
+    if(moved.length){
+      moved.forEach(pulseCell);SFX.play('warp');
+      if(!(S.last&&S.last.pu))toast(moved.length>1?'Some bonuses moved!':'New bonus: '+PU[S.pu[moved[0]]].name+'!');
+    }
+  }
   // let the last star land before the result screen replaces the board
   if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},S.last&&S.last.pu?(S.last.got?7500:4500):2800)}
   render();
 }
+function puCells(st){var a=[];if(st&&st.pu)for(var i=0;i<81;i++)if(st.pu[i]&&!(st.board&&st.board[i]))a.push(i);return a}
 function render(){
   if(!S)return;
   if(S.phase==='waiting'){show('wait');renderWait()}
@@ -617,7 +655,7 @@ function digitDone(n){return digitCount(n)>=9}
 function reportSel(){send({t:'sel',i:(isMyTurn()&&emptySel())?sel:-1})}
 
 function onCell(e){
-  if(!S||(S.phase!=='playing'&&S.phase!=='grace'))return;
+  if(!S||(S.phase!=='playing'&&S.phase!=='grace'&&S.phase!=='intro'))return;
   sel=+e.currentTarget.dataset.i;
   reportSel();render();
 }
@@ -641,6 +679,7 @@ $('clearN').addEventListener('click',clearNotes);
 
 /* ----- star log + animations ----- */
 function resetAnim(){
+  stopVictory();vicGid=null;
   stopDraw();drawGid=null;stopIntro();graceGid=null;$('mys').classList.add('hidden');$('fail').classList.add('hidden');
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
@@ -709,11 +748,11 @@ function flyStar(i,slot,pts,done){
   setTimeout(cleanup,2100);
 }
 var PU={
-  steal:{name:'Steal Stars',tip:'get this square right to take 15 stars from your opponent.'},
-  mystery:{name:'Mystery Box',tip:'get this square right to spin for a random bonus.'},
-  chance:{name:'Second Chance',tip:'get this square right and your next wrong answer won’t cost you the turn.'},
-  stars2:{name:'Double Stars',tip:'get this square right to earn double stars for the answer.'},
-  double:{name:'Double Turn',tip:'the opponent skips a turn, so you play again.'}
+  steal:{name:'Steal Stars',short:'take 15 stars from your opponent',tip:'get this square right to take 15 stars from your opponent.'},
+  mystery:{name:'Mystery Box',short:'spin for a random bonus',tip:'get this square right to spin for a random bonus.'},
+  chance:{name:'Second Chance',short:'your next wrong answer is forgiven',tip:'get this square right and your next wrong answer won’t cost you the turn.'},
+  stars2:{name:'Double Stars',short:'this answer earns double stars',tip:'get this square right to earn double stars for the answer.'},
+  double:{name:'Double Turn',short:'the opponent skips and you play again',tip:'the opponent skips a turn, so you play again.'}
 };
 var PU_ORDER=['steal','mystery','chance','stars2','double'];
 // text for the star log (HTML) and for the status line (plain)
@@ -938,15 +977,16 @@ function renderGame(){
     $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
     $('badge'+p).classList.toggle('hidden',!(S.shield&&S.shield[p]));
   }
-  var grace=S.phase==='grace',drawing=S.phase==='draw',pre=grace||drawing;
+  var grace=S.phase==='grace'||S.phase==='intro',drawing=S.phase==='draw',pre=grace||drawing;
   $('graceBar').classList.toggle('hidden',!grace);
-  var anyPu=false;if(S.pu)for(var q=0;q<81;q++)if(!S.board[q]&&S.pu[q]){anyPu=true;break}
-  $('legend').classList.toggle('hidden',!anyPu);
-  if(anyPu){
-    var pk=S.pu[S.pu.findIndex(Boolean)];
-    $('legendIcon').className='pui pu-'+pk;$('legendName').textContent=PU[pk].name;$('legendTip').textContent=PU[pk].tip;
-    $('puLeft').textContent=S.puLeft===1?'It moves after the next turn.':'It moves in '+S.puLeft+' turns.';
-  }
+  var rows=[];
+  if(S.bonus)S.bonus.forEach(function(b){
+    if(S.board[b.cell])return;
+    rows.push('<div class="lrow"><i class="pui pu-'+b.type+'"></i> <b>'+PU[b.type].name+'</b>: '+PU[b.type].short+' <span class="lleft">('+(b.left===1?'moves after the next turn':'moves in '+b.left+' turns')+')</span></div>');
+  });
+  var lh=rows.join('');
+  if($('legend')._h!==lh){$('legend')._h=lh;$('legend').innerHTML=lh}
+  $('legend').classList.toggle('hidden',!rows.length);
   $('turnTxt').textContent=grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
   $('turnTxt').style.color=pre?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
   $('fill').style.background=pre?'#f0a500':(S.turn?'var(--p2)':'var(--p1)');
@@ -983,11 +1023,16 @@ function renderGame(){
   tick();
 }
 function tick(){
-  if(!S||(S.phase!=='playing'&&S.phase!=='grace'))return;
+  if(!S||(S.phase!=='playing'&&S.phase!=='grace'&&S.phase!=='intro'))return;
   var rem=Math.max(0,(S.at-performance.now())/1000);
+  if(S.phase==='intro'){ // the message is showing: the grace timer has not started yet
+    $('fill').style.width='100%';$('secs').textContent=PREP+'s';$('graceSecs').textContent=PREP;
+    $('introSecs').textContent='The '+PREP+'-second timer starts in '+Math.ceil(rem)+'…';
+    return;
+  }
   $('fill').style.width=(rem/(S.phase==='grace'?PREP:TURN)*100)+'%';
   $('secs').textContent=Math.ceil(rem)+'s';
-  if(S.phase==='grace'){$('graceSecs').textContent=Math.ceil(rem);$('introSecs').textContent=Math.ceil(rem)+' seconds left'}
+  if(S.phase==='grace')$('graceSecs').textContent=Math.ceil(rem);
 }
 setInterval(tick,100);
 
@@ -997,25 +1042,27 @@ function stopIntro(){introTok++;var o=$('intro');if(o)o.classList.add('hidden')}
 function announceGrace(){
   if(graceGid===S.gid)return;
   graceGid=S.gid;
-  if(S.remaining<PREP*1000-12000)return; // joined mid-way (refresh): the banner above the board is enough
+  var ms=Math.max(0,S.remaining);
+  if(ms<900)return; // joined right at the end of the message
   var tok=++introTok,o=$('intro'),box=o.firstElementChild;
   o.classList.remove('hidden');
   SFX.play('bell');
   if(canAnim){
+    var f=Math.min(.9,Math.max(.5,(ms-500)/ms)); // fade out during the last half second
     box.animate([
       {opacity:0,transform:'scale(.6)',offset:0},
-      {opacity:1,transform:'scale(1.08)',offset:.12},
-      {opacity:1,transform:'scale(1)',offset:.2},
-      {opacity:1,transform:'scale(1)',offset:.88},
+      {opacity:1,transform:'scale(1.08)',offset:Math.min(.15,150/ms)},
+      {opacity:1,transform:'scale(1)',offset:Math.min(.25,300/ms)},
+      {opacity:1,transform:'scale(1)',offset:f},
       {opacity:0,transform:'scale(.95)',offset:1}
-    ],{duration:4500,easing:'ease-out'});
+    ],{duration:ms,easing:'ease-out'});
   }
-  setTimeout(function(){if(tok===introTok)o.classList.add('hidden')},4500);
+  setTimeout(function(){if(tok===introTok)o.classList.add('hidden')},ms);
 }
 
 /* ---------- slot-machine draw: who goes first ---------- */
 var drawGid=null,drawTok=0,ROW=64;
-function stopDraw(){drawTok++;var o=$('draw');if(o)o.classList.add('hidden')}
+function stopDraw(){drawTok++;var o=$('draw');if(o)o.classList.add('hidden');document.documentElement.classList.remove('blurred')}
 function startDraw(){
   if(drawGid===S.gid)return;
   drawGid=S.gid;
@@ -1037,6 +1084,7 @@ function startDraw(){
   $('dFirst').textContent='…';$('dSecond').textContent='…';
   $('dFirst').className='';$('dSecond').className='';
   $('draw').classList.remove('hidden');
+  document.documentElement.classList.add('blurred');
 
   function reveal(sound){
     if(tok!==drawTok)return;
@@ -1064,7 +1112,7 @@ function startDraw(){
     var u=Math.min(1,el/SPIN),pos=T*(1-Math.pow(1-u,3.2));
     setPos(pos);
     var f=Math.floor(pos);
-    if(f>lastF){lastF=f;if(now-lastTick>28){lastTick=now;SFX.play('tick',0,u)}}
+    if(f>lastF){lastF=f;if(now-lastTick>45){lastTick=now;SFX.play('tick',0,u)}}
     if(u<1)requestAnimationFrame(frame);
     else{
       setPos(T);SFX.play('stop');
@@ -1075,7 +1123,7 @@ function startDraw(){
 }
 
 document.addEventListener('keydown',function(e){
-  if(!S||(S.phase!=='playing'&&S.phase!=='grace')||e.target.tagName==='INPUT')return;
+  if(!S||(S.phase!=='playing'&&S.phase!=='grace'&&S.phase!=='intro')||e.target.tagName==='INPUT')return;
   if(e.key>='1'&&e.key<='9'){enter(+e.key);return}
   if(e.key==='n'||e.key==='N'){if(isMyTurn())setNotesMode(!notesMode);return}
   if(sel<0)return;
@@ -1092,10 +1140,83 @@ $('leave').addEventListener('click',function(){
   if(confirm('Resign? You will lose the match.'))send({t:'resign'});
 });
 
+/* ---------- victory screen: dancing boy + confetti out of the box ---------- */
+var BOY={W:22,H:30,pal:{"K": "#111111", "S": "#ffcfa3", "H": "#6b3e1e", "C": "#ff8787", "M": "#c0392b", "R": "#f03e3e", "Y": "#ffd21f", "N": "#1c4fa1", "T": "#3b82f6", "P": "#374151", "B": "#7c2d12"},frames:[["......................", ".........KK...........", "........KYYK..........", "........KRRK..........", ".......KRRYYK.........", ".......KRYYRK.........", "......KRYYRRYK........", "......KYYRRYYK........", ".....KYYRRYYRRK...KK..", "....KNNNNNNNNNNK.KSSK.", ".....KHHHHHHHHK..KSSK.", "....KHHSSSSSSHHK.KTTK.", "....KSSKSSSSKSSKKTTK..", "....KSSKSSSSKSSKKTTK..", "....KSCSMSSMSCSKTTK...", "....KSSSSMMSSSSKTTK...", ".....KSSSSSSSSKTTK....", ".....KTTTTTTTTKTTK....", "....KTTTTTTTTTTTK.....", "...KTTTTTYYTTTKK......", "...KTTTTTYYTTTK.......", "..KTTKTTTTTTTTK.......", ".KKTTKTTTTTTTTK.......", "KSSTK.KPPPKKPPPK......", "KSSK..KPPPKKPPPK......", ".KK..KBBBBKBBBBK......", ".....KBBBBKBBBBK......", "......KKKK.KKKK.......", "......................", "......................"], ["..........KK..........", ".........KYYK.........", ".........KYRK.........", "........KYRRYK........", "........KRRYYK........", ".......KRRYYRRK.......", ".......KRYYRRYK.......", "..KK..KRYYRRYYRK..KK..", ".KSSKKNNNNNNNNNNKKSSK.", ".KSSK.KHHHHHHHHK.KSSK.", "..KTTKHHSSSSSSHHKKTTK.", "..KTTKSSKSSSSKSSKKTTK.", "...KTTSSKSSSSKSSKTTK..", "...KTTSCSMSSMSCSKTTK..", "....KTTSSSMMSSSSTTK...", "....KTTSSSSSSSSKTTK...", ".....KTTTTTTTTTTTK....", ".....KTTTTTTTTTTTK....", "......KTTTYYTTTKK.....", "......KTTTYYTTTK......", "......KTTTTTTTTK......", "......KTTTTTTTTK......", "......KKKKKKKKKK......", ".....KPPPK..KPPPK.....", "....KBBBBK.KBBBBK.....", "....KBBBBK.KBBBBK.....", ".....KKKK...KKKK......", "......................", "......................", "......................"], ["......................", "...........KK.........", "..........KYYK........", "..........KRRK........", ".........KRRYYK.......", ".........KRYYRK.......", "........KRYYRRYK......", "........KYYRRYYK......", "..KK...KYYRRYYRRK.....", ".KSSK.KNNNNNNNNNNK....", ".KSSK..KHHHHHHHHK.....", "..KTTKKHHSSSSSSHHK....", "...KTTKSSKSSSSKSSK....", "...KTTKSSKSSSSKSSK....", "....KTTSCSMSSMSCSK....", "....KTTSSSSMMSSSSK....", ".....KTTSSSSSSSSK.....", ".....KTTTTTTTTTTKK....", "......KTTTTTTTTTTTK...", ".......KTTTYYTTTKTTK..", ".......KTTTYYTTTKTTK..", ".......KTTTTTTTTKKTTK.", ".......KTTTTTTTTKKTTK.", "......KPPPKKPPPK..KSSK", "......KPPPKKPPPK..KSSK", ".....KBBBBKBBBBK...KK.", ".....KBBBBKBBBBK......", "......KKKK.KKKK.......", "......................", "......................"], ["......................", "......................", "..........KK..........", ".........KYYK.........", ".........KRYK.........", "........KRYYRK........", "........KYYRRK........", ".......KYYRRYYK.......", ".......KYRRYYRK.......", "......KYRRYYRRYK......", ".....KNNNNNNNNNNK.....", "......KHHHHHHHHK......", ".....KHHSSSSSSHHK.....", ".....KSSKSSSSKSSK.....", ".....KSSKSSSSKSSK.....", ".....KSCSMSSMSCSK.....", ".....KSSSSMMSSSSK.....", "......KSSSSSSSSK......", "KKKKKKKTTTTTTTTKKKKKKK", "SSTTTTTTTTTTTTTTTTTTSS", "SSKKKKKTTTYYTTTKKKKKSS", "KK....KTTTYYTTTK....KK", "......KTTTTTTTTK......", ".....KKTTTTTTTTKK.....", "....KPPPKKKKKKPPPK....", "...KBBBBK...KBBBBK....", "...KBBBBK...KBBBBK....", "....KKKK.....KKKK.....", "......................", "......................"]]};
+var vicGid=null,vicTimer=0,vicFrame=0,confRaf=0,confParts=[],confLast=0,confStart=0;
+function drawBoy(k){
+  var cv=$('vcanvas'),c=cv.getContext('2d'),f=BOY.frames[k];
+  if(!c)return;
+  c.clearRect(0,0,cv.width,cv.height);
+  for(var y=0;y<f.length;y++)for(var x=0;x<f[y].length;x++){
+    var ch=f[y][x];if(ch==='.')continue;
+    c.fillStyle=BOY.pal[ch];c.fillRect(x,y,1,1);
+  }
+}
+var CONF_COLORS=['#ff6b6b','#ffd21f','#4dabf7','#69db7c','#da77f2','#ff922b','#ffffff'];
+function spawnConfetti(n){
+  var b=$('vbox').getBoundingClientRect();
+  for(var i=0;i<n;i++){
+    // three "cannons" on the top edge of the box: left corner, middle, right corner
+    var src=Math.floor(Math.random()*3),x=b.left+b.width*(src===0?.08:src===1?.5:.92),dir=src===0?-1:src===2?1:0;
+    var sz=Math.random()<.5?6:8;
+    confParts.push({x:x+(Math.random()-.5)*20,y:b.top+6,
+      vx:dir*(2+Math.random()*7)+(Math.random()-.5)*(dir?3:9),vy:-(9+Math.random()*10),
+      w:sz,h:Math.random()<.4?sz*2:sz,c:CONF_COLORS[Math.floor(Math.random()*CONF_COLORS.length)]});
+  }
+  if(confParts.length>260)confParts.splice(0,confParts.length-260);
+}
+function confettiLoop(now){
+  var cv=$('confetti');
+  if(!cv||cv.classList.contains('hidden'))return;
+  var dt=Math.min(2.5,(now-confLast)/16.67||1);confLast=now;
+  if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight}
+  var c=cv.getContext('2d');if(!c)return;c.clearRect(0,0,cv.width,cv.height);
+  var age=now-confStart;
+  spawnConfetti(age<1800?4:1); // a big burst at first, then a steady trickle
+  for(var i=confParts.length-1;i>=0;i--){
+    var p=confParts[i];
+    p.vy+=.38*dt;p.vx*=Math.pow(.992,dt);p.x+=p.vx*dt;p.y+=p.vy*dt;
+    if(p.y>cv.height+20){confParts.splice(i,1);continue}
+    c.fillStyle=p.c;c.fillRect(Math.round(p.x),Math.round(p.y),p.w,p.h);
+  }
+  confRaf=requestAnimationFrame(confettiLoop);
+}
+function stopVictory(){
+  clearInterval(vicTimer);vicTimer=0;cancelAnimationFrame(confRaf);confParts=[];
+  var cv=$('confetti');if(cv){cv.classList.add('hidden');var c=cv.getContext('2d');if(c)c.clearRect(0,0,cv.width,cv.height)}
+}
+function startVictory(){
+  if(vicGid===S.gid)return;
+  vicGid=S.gid;
+  var me=S.scores[S.you],opp=S.scores[1-S.you];
+  $('vicMe').textContent='YOU';$('vicOppName').textContent=S.names[1-S.you];
+  $('vicMeN').textContent=me;$('vicOppN').textContent=opp;
+  $('vic').querySelector('.me').style.color=S.you?'var(--p2)':'var(--p1)';
+  $('vic').querySelector('.opp').style.color=S.you?'var(--p1)':'var(--p2)';
+  vicFrame=0;drawBoy(0);
+  SFX.play('horn');SFX.play('win',.35);
+  if(!canAnim)return; // reduced motion: a still picture, no dancing or confetti
+  // the star totals count up
+  var t0=performance.now();
+  (function cnt(now){
+    var k=Math.min(1,(now-t0)/1100),e=1-Math.pow(1-k,3);
+    $('vicMeN').textContent=Math.round(me*e);$('vicOppN').textContent=Math.round(opp*e);
+    if(k<1&&vicGid===S.gid)requestAnimationFrame(cnt);
+  })(t0);
+  vicTimer=setInterval(function(){vicFrame=(vicFrame+1)%BOY.frames.length;drawBoy(vicFrame)},190);
+  var cv=$('confetti');cv.classList.remove('hidden');
+  confStart=confLast=performance.now();
+  confRaf=requestAnimationFrame(confettiLoop);
+}
+
 /* ---------- end screen ---------- */
 function renderEnd(){
   var you=S.you,o=S.over,sc=S.scores;
-  $('endTitle').textContent=o.why==='solved'?'Puzzle solved!':'Game over';
+  var win=o.winner===you;
+  $('end').classList.toggle('win',win);
+  $('vic').classList.toggle('hidden',!win);
+  $('endWin').classList.toggle('hidden',win);$('endScore').classList.toggle('hidden',win);
+  $('endTitle').textContent=win?'Victory!':(o.why==='solved'?'Puzzle solved!':'Game over');
   $('endWin').textContent=o.winner<0?'It’s a draw':(o.winner===you?'You win!':'You lose');
   $('endScore').textContent=S.names[0]+': '+stars(sc[0])+'  ·  '+S.names[1]+': '+stars(sc[1]);
   var t;
@@ -1105,6 +1226,7 @@ function renderEnd(){
     t=o.why==='afk'?who+' stopped responding.':who+' resigned.';
   }
   $('endWhy').textContent=t;
+  if(win)startVictory();
   var rb=$('rematch');
   if(S.rematch[you]){rb.textContent='Waiting for opponent…';rb.disabled=true}
   else if(!S.connected[1-you]){rb.textContent='Opponent left';rb.disabled=true}
