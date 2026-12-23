@@ -10,7 +10,9 @@
 :root{--bw:520px;--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--same:#bfe3b4;--given:#1d1d1f}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#222226;--ink:#eeeeea;--mut:#9a98a0;--line:#44444c;--thick:#eeeeea;--p1:#ff8c5a;--p2:#5aa9ff;--sel:#5c4a14;--peer:#2b2b31;--same:#2f5a3a;--given:#eeeeea;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:#2c3b34 url("images/background_02.png") center/cover no-repeat fixed;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+body{margin:0;background:#2c3b34;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+/* the forest lives on its own GPU layer, so scrolling and blurring never repaint it */
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("images/background.png") center/cover no-repeat;image-rendering:pixelated;transform:translateZ(0);will-change:transform;pointer-events:none}
 main{width:100%;max-width:1080px;padding:16px}
 h1{font-family:"Press Start 2P",monospace;font-size:clamp(1.2rem,6vw,2rem);line-height:1.3;margin:8px 0 10px;text-align:center;color:#fff;text-shadow:0 4px 0 #1d1d1f,0 0 18px rgba(0,0,0,.6)}
 .sub{color:#eef3ee;text-shadow:0 1px 4px rgba(0,0,0,.8);text-align:center;margin:0 0 20px;font-size:.95rem}
@@ -104,8 +106,8 @@ button{font:inherit;cursor:pointer}
 
 /* how to play */
 .mbtn.how{background:#ffd8a8}
-#howto{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-.howcard{position:relative;width:min(580px,100%);max-height:90vh;overflow-y:auto;padding:18px 18px 20px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f,0 0 40px rgba(0,0,0,.5);line-height:1.5;font-size:.95rem}
+#howto{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.8);overscroll-behavior:contain}
+.howcard{position:relative;width:min(580px,100%);max-height:90vh;overflow-y:auto;overscroll-behavior:contain;will-change:scroll-position;padding:18px 18px 20px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f;line-height:1.5;font-size:.95rem}
 .howcard h2{margin:0 0 12px;font-family:"Press Start 2P",monospace;font-size:1rem;line-height:1.4;text-align:center}
 .howcard h3{margin:18px 0 6px;font-family:"Press Start 2P",monospace;font-size:.65rem;line-height:1.5;color:#c2410c}
 .howcard p{margin:0 0 8px}
@@ -174,9 +176,9 @@ button{font:inherit;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.gbar,.ibox{animation:none}}
 
 /* grace period + slot-machine draw */
-#draw{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:dfade .35s ease-out both}
+#draw{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(8,12,10,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:dfade .35s ease-out both}
 @keyframes dfade{from{opacity:0}to{opacity:1}}
-.slot{position:relative;width:min(380px,100%);padding:14px 16px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f,0 0 40px rgba(0,0,0,.5);text-align:center}
+.slot{position:relative;width:min(380px,100%);padding:14px 16px 18px;border:5px solid #1d1d1f;border-radius:14px;background:#f3e3a6;color:#2a2118;box-shadow:0 8px 0 #1d1d1f;text-align:center}
 .lamps{height:12px;margin:-2px -4px 12px;background:repeating-linear-gradient(90deg,#ffd21f 0 10px,#8a5a00 10px 20px);background-size:20px 100%;border:3px solid #1d1d1f;animation:lamp .7s steps(1) infinite}
 @keyframes lamp{0%{background-position:0 0}50%{background-position:10px 0}}
 #dTitle{font-family:"Press Start 2P",monospace;font-size:.78rem;line-height:1.6;margin:0 0 12px;min-height:3.2em;display:flex;align-items:center;justify-content:center}
