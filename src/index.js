@@ -8,6 +8,11 @@ const GIVENS = 30;    // number of pre-filled cells (medium)
 const INTRO_MS = 5000;  // the "grace period started" message; the grace timer starts after it
 const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
+const CLOUD_PICK_MS = 5000; // time to choose the 3x3 box to cover, then the game chooses
+const CLOUD_LEAD = { square: 1800, mystery: 7200 }; // animations play out before the 5 seconds start
+const boxOf = (i, N) => { const B = Math.sqrt(N); return Math.floor(i / (N * B)) * B + Math.floor((i % N) / B); };
+// 16x16 "Super Sudoku": 60 empty squares (so a game stays short), cover 2 boxes with clouds, 10 s to choose.
+const SUPER = { givens: 196, clouds: 2, pickMs: 10000 };
 const COMBO_MS = 3000;  // a right answer faster than this builds a combo (visual only, no extra stars)
 // The game pauses while a Mystery Box opens. Longer for prizes that move stars afterwards.
 const MYSTERY_MS = { stars2: 9400, steal: 8800, chance: 7400, double: 7400 };
@@ -21,13 +26,18 @@ const BOARD_POWERUPS = {
   mystery: { every: 5, weight: 30 }, // Mystery Box: spins and gives a random power-up (see MYSTERY_ODDS)
   chance:  { every: 4, weight: 30 }, // Second Chance: your next wrong answer does not cost you the turn
   stars2:  { every: 2, weight: 10 }, // Double Stars: this answer is worth twice the stars (rare)
+  cloud:   { every: 4, weight: 25 }, // Cloud: cover a 3x3 box so the opponent can't use it for one turn
 };
 // What the Mystery Box can give. Double Turn (the opponent skips, you play again) is the rarest prize
 // and only comes from here.
-const MYSTERY_ODDS = { steal: 30, chance: 30, stars2: 25, double: 15 };
+const MYSTERY_ODDS = { steal: 30, chance: 30, stars2: 25, cloud: 25, double: 15 };
 const STEAL_AMOUNT = 15;
 // How many bonus squares the board shows: more than 40 empty squares -> 3, 20 to 40 -> 2, fewer than 20 -> 1.
-function bonusTarget(empty) { return empty > 40 ? 3 : empty >= 20 ? 2 : 1; }
+// Super Sudoku starts with 6 and drops by one for every 10 squares filled: 6, 5, 4, 3, 2, 1.
+function bonusTarget(empty, size) {
+  if (size === 16) return Math.max(1, Math.min(6, Math.ceil(empty / 10)));
+  return empty > 40 ? 3 : empty >= 20 ? 2 : 1;
+}
 // For playtesting only. Leave both as null for the real game.
 //   bonusTypes:   e.g. ["mystery"] makes only Mystery Boxes appear
 //   mysteryPrize: e.g. "double" makes every Mystery Box give a Double Turn
@@ -77,6 +87,7 @@ export class Room extends DurableObject {
     this.mysteryMs = 0;          // length of the current Mystery Box pause
     this.misses = [0, 0];        // consecutive timeouts per player
     this.bot = null;             // { level } when the opponent is the computer
+    this.size = 9;               // 9, or 16 for Super Sudoku (chosen by whoever creates the room)
     this.botTimers = [];
   }
 
@@ -103,7 +114,7 @@ export class Room extends DurableObject {
     switch (m.t) {
       case "sel": {
         // Let the opponent see which cell you are looking at.
-        if (this.phase === "playing" && this.game.turn === slot && Number.isInteger(m.i) && m.i >= -1 && m.i < 81) {
+        if (this.phase === "playing" && this.game.turn === slot && Number.isInteger(m.i) && m.i >= -1 && m.i < this.size * this.size) {
           this.sendTo(1 - slot, { t: "sel", i: m.i });
         }
         break;
@@ -112,7 +123,14 @@ export class Room extends DurableObject {
         this.move(slot, m.i, m.n);
         break;
       case "resign":
-        if (this.phase === "playing" || this.phase === "grace" || this.phase === "intro" || this.phase === "mystery") this.finish(slot, "resigned");
+        if (this.phase === "playing" || this.phase === "grace" || this.phase === "intro" || this.phase === "mystery" || this.phase === "cloudpick") this.finish(slot, "resigned");
+        break;
+      case "cloud":
+        if (this.phase === "cloudpick" && this.game.cloudPick.by === slot && this.game.cloudPick.boxes.includes(m.b) && !this.game.cloudPick.chosen.includes(m.b)) {
+          const p = this.game.cloudPick;
+          p.chosen.push(m.b);
+          if (p.chosen.length >= p.need) this.placeCloud(); else this.broadcast();
+        }
         break;
       case "rematch":
         if (this.phase === "over") {
@@ -147,6 +165,7 @@ export class Room extends DurableObject {
         return;
       }
       this.players[slot] = { token, name: name || `Player ${slot + 1}`, ws };
+      if (slot === 0 && this.phase === "waiting") this.size = m.size === 16 ? 16 : 9;
       // A brand-new room can be created as a game against the computer.
       if (slot === 0 && !this.players[1] && this.phase === "waiting" && BOTS[m.bot]) {
         this.bot = { level: m.bot };
@@ -158,8 +177,8 @@ export class Room extends DurableObject {
     const ready = (p) => p && (p.ws || p.bot);
     if (this.phase === "waiting" && ready(this.players[0]) && ready(this.players[1])) this.startGame();
     else if (this.phase === "playing" && !this.timer) this.beginTurn(); // resume a paused game
-    else if ((this.phase === "intro" || this.phase === "grace" || this.phase === "draw" || this.phase === "mystery") && !this.timer) {
-      this.startPhase(this.phase, { intro: INTRO_MS, grace: PREP_MS, draw: DRAW_MS, mystery: this.mysteryMs }[this.phase]); // resume a paused countdown
+    else if ((this.phase === "intro" || this.phase === "grace" || this.phase === "draw" || this.phase === "mystery" || this.phase === "cloudpick") && !this.timer) {
+      this.startPhase(this.phase, { intro: INTRO_MS, grace: PREP_MS, draw: DRAW_MS, mystery: this.mysteryMs, cloudpick: this.pickMs() }[this.phase]); // resume a paused countdown
     }
     else this.broadcast();
   }
@@ -182,13 +201,15 @@ export class Room extends DurableObject {
   }
 
   startGame() {
-    const { sol, puz } = makePuzzle(GIVENS);
+    const { sol, puz } = makePuzzle(this.size === 16 ? SUPER.givens : GIVENS, this.size);
     this.game = {
       sol,
       pu: puz.map(() => 0), // square -> bonus kind (derived from `bonus`, used by the bot and the client)
       bonus: [],            // [{ cell, type, left }] every bonus on the board with its own countdown
       shield: [false, false], // Second Chance charges
       combo: [0, 0],          // fast right answers in a row, per player
+      cloud: null,            // { box, by, id }: a covered 3x3 box; `by` can still use it
+      cloudPick: null,        // { by, boxes } while a player is choosing
       board: puz.slice(),
       given: puz.map((v) => v > 0),
       owner: puz.map(() => -1),
@@ -242,7 +263,7 @@ export class Room extends DurableObject {
   // Keep the number of bonuses in line with how many squares are still empty.
   fixBonuses() {
     const g = this.game;
-    const want = bonusTarget(g.board.filter((v) => !v).length);
+    const want = bonusTarget(g.board.filter((v) => !v).length, this.size);
     while (g.bonus.length > want) {
       let k = 0; // drop the one that was about to move anyway
       g.bonus.forEach((b, j) => { if (b.left < g.bonus[k].left) k = j; });
@@ -280,10 +301,44 @@ export class Room extends DurableObject {
         this.timer = null;
         if (phase === "intro") this.startPhase("grace", PREP_MS);
         else if (phase === "grace") this.startPhase("draw", DRAW_MS);
-        else this.beginTurn();
+        else if (phase === "cloudpick") {
+          this.placeCloud(); // too slow: the game chooses the rest
+        } else this.beginTurn();
       }, ms);
     }
     this.broadcast();
+  }
+
+  // Boxes that still have empty squares. If only one is left, covering it would leave the opponent
+  // with no move at all, so then there is nothing to choose.
+  cloudBoxes() {
+    const open = new Set();
+    this.game.board.forEach((v, i) => { if (!v) open.add(boxOf(i, this.size)); });
+    return open.size > 1 ? [...open] : [];
+  }
+
+  pickMs() { return this.size === 16 ? SUPER.pickMs : CLOUD_PICK_MS; }
+
+  startCloudPick(by, boxes, lead) {
+    // at least one unfinished box always stays uncovered
+    const need = Math.min(this.size === 16 ? SUPER.clouds : 1, boxes.length - 1);
+    this.game.cloudPick = { by, boxes, need, chosen: [], ms: this.pickMs() };
+    this.startPhase("cloudpick", lead + this.pickMs());
+    if (this.bot && by === 1) this.botTimers.push(setTimeout(() => this.placeCloud(), lead + 1200));
+  }
+
+  // Fill in any boxes not chosen yet, cover them and start the opponent's turn.
+  placeCloud() {
+    const g = this.game;
+    if (this.phase !== "cloudpick" || !g.cloudPick) return;
+    const { chosen, boxes, need, by } = g.cloudPick;
+    while (chosen.length < need) {
+      const rest = boxes.filter((b) => !chosen.includes(b));
+      chosen.push(rest[Math.floor(Math.random() * rest.length)]);
+    }
+    g.cloud = { boxes: chosen, by, id: g.seq };
+    g.cloudPick = null;
+    this.beginTurn();
   }
 
   anyConnected() {
@@ -318,7 +373,8 @@ export class Room extends DurableObject {
   scheduleBot() {
     const g = this.game;
     const cfg = BOTS[this.bot.level];
-    const choice = botChoose(this.bot.level, g.board, g.pu);
+    const choice = botChoose(this.bot.level, g.board, g.pu,
+      (i) => g.cloud && g.cloud.by !== 1 && g.cloud.boxes.includes(boxOf(i, this.size)));
     if (!choice) return;
     const delay = cfg.min + Math.random() * (cfg.max - cfg.min);
     this.botTimers.push(setTimeout(() => this.sendTo(0, { t: "sel", i: choice.i }), delay * 0.35));
@@ -341,6 +397,7 @@ export class Room extends DurableObject {
       this.misses[slot] = 0;
     }
     g.turn = 1 - slot;
+    g.cloud = null; // clouds last one turn
     this.turnDone();
     this.beginTurn();
   }
@@ -348,9 +405,10 @@ export class Room extends DurableObject {
   move(slot, i, n) {
     if (this.phase !== "playing" || this.game.turn !== slot) return;
     if (!Number.isInteger(i) || i < 0 || i > 80) return;
-    if (!Number.isInteger(n) || n < 1 || n > 9) return;
+    if (!Number.isInteger(n) || n < 1 || n > this.size) return;
     const g = this.game;
     if (g.board[i]) return;
+    if (g.cloud && g.cloud.by !== slot && g.cloud.boxes.includes(boxOf(i, this.size))) return; // hidden under the clouds
 
     if (g.sol[i] !== n) {
       if (g.shield[slot]) {
@@ -397,6 +455,14 @@ export class Room extends DurableObject {
     if (effect !== "double") g.turn = 1 - slot;
     this.turnDone();   // the other bonuses count down (the collected one is already gone)
     this.fixBonuses(); // a new one appears right away, unless fewer squares are left
+    g.cloud = null;    // clouds last one turn
+    if (effect === "cloud") {
+      const boxes = this.cloudBoxes();
+      if (boxes.length) return this.startCloudPick(slot, boxes, kind === "mystery" ? CLOUD_LEAD.mystery : CLOUD_LEAD.square);
+      g.last.noroom = true;
+      this.mysteryMs = MYSTERY_MS.double;
+      if (kind === "mystery") return this.startPhase("mystery", this.mysteryMs);
+    }
     if (kind === "mystery") {
       // Stop the game: no turn clock and no moves until the box has finished opening.
       this.mysteryMs = MYSTERY_MS[effect];
@@ -450,8 +516,11 @@ export class Room extends DurableObject {
           scores: g.scores,
           turn: this.phase === "grace" || this.phase === "intro" ? -1 : g.turn, // hidden until the draw
           last: g.last,
+          cloud: g.cloud,
+          cloudPick: g.cloudPick,
+          size: this.size,
           log: g.log,
-          remaining: ["playing", "intro", "grace", "draw", "mystery"].includes(this.phase) ? Math.max(0, g.deadline - Date.now()) : 0,
+          remaining: ["playing", "intro", "grace", "draw", "mystery", "cloudpick"].includes(this.phase) ? Math.max(0, g.deadline - Date.now()) : 0,
         });
       }
       this.sendTo(s, msg);

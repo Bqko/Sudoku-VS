@@ -76,8 +76,8 @@ button{font:inherit;cursor:pointer}
 #turnTxt{font-weight:700}
 #board{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));grid-template-rows:repeat(9,minmax(0,1fr));border:3px solid var(--thick);border-radius:6px;overflow:hidden;background:var(--card);aspect-ratio:1;user-select:none}
 .c{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);font-size:clamp(1rem,5.5vw,1.6rem);cursor:pointer;min-width:0;min-height:0;overflow:hidden}
-.c:nth-child(9n+3),.c:nth-child(9n+6){border-right:2px solid var(--thick)}
-.c:nth-child(n+19):nth-child(-n+27),.c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--thick)}
+#board.x9 .c:nth-child(9n+3),#board.x9 .c:nth-child(9n+6){border-right:2px solid var(--thick)}
+#board.x9 .c:nth-child(n+19):nth-child(-n+27),#board.x9 .c:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--thick)}
 .c.g{color:var(--given);font-weight:700}
 .c.peer{background:var(--peer)}
 .c.sel{background:var(--sel)}
@@ -186,6 +186,28 @@ html.mblur body::before{filter:blur(5px);transform:scale(1.05)}
 @keyframes myspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#mys,#mys .mychest,#mys .mysrays{animation:none!important}}
 
+:root{--pu-cloud:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23111111' d='M5 0h4v1h1v1h1v1h1v1h1v4h-1v1H1V8H0V5h1V4h1V3h2V1h1z'/%3E%3Cpath fill='%23ffffff' d='M5 1h4v1h1v2h2v3H1V5h1V4h3V2h0z'/%3E%3Cpath fill='%23a5c8f0' d='M1 6h11v1h-1v1H2V7H1z'/%3E%3C/svg%3E")}
+:root{--puff:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 9' shape-rendering='crispEdges'%3E%3Cpath fill='%238fb0d6' d='M5 0h4v1h1v1h1v1h1v1h1v4h-1v1H1V8H0V5h1V4h1V3h2V1h1z'/%3E%3Cpath fill='%23ffffff' d='M5 1h4v1h1v2h2v3H1V5h1V4h3V2h0z'/%3E%3Cpath fill='%23dbe8f7' d='M1 6h11v1h-1v1H2V7H1z'/%3E%3C/svg%3E")}
+.c.pu-cloud{--puimg:var(--pu-cloud)}
+.pui.pu-cloud{background-image:var(--pu-cloud)}
+
+/* cloud bonus: box picker and the clouds themselves */
+.bwrap{position:relative}
+#sky,#pick{position:absolute;inset:3px}
+#sky{pointer-events:none;z-index:4}
+.cover{position:absolute;width:33.3333%;height:33.3333%;transition:opacity .25s}
+.cover.clear{opacity:.12}
+/* for the opponent the covered squares look empty, so nothing shows through the gaps between clouds */
+.c.hid{color:transparent!important;background-image:none!important}
+.c.hid *{visibility:hidden}
+.c.hid::before,.c.hid::after{display:none!important}
+.cover .puff{position:absolute;background:var(--puff) center/contain no-repeat;image-rendering:pixelated;aspect-ratio:13/9}
+#pick{z-index:5;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
+#pick button{border:3px dashed #1971c2;border-radius:8px;background:rgba(165,216,255,.45)}
+#pick button:hover:not(:disabled){background:rgba(255,255,255,.85);border-style:solid}
+#pick button:disabled{visibility:hidden}
+.cbar{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 8px;padding:8px 12px;border:3px solid #1d1d1f;border-radius:10px;background:#a5d8ff;color:#1d1d1f;font-size:.9rem;font-weight:700;text-align:center}
+
 /* combos */
 .combopop{position:fixed;z-index:75;pointer-events:none;font-family:"Press Start 2P",monospace;color:#ffe45c;white-space:nowrap;text-align:center;line-height:1.3;text-shadow:3px 0 #1d1d1f,-3px 0 #1d1d1f,0 3px #1d1d1f,0 -3px #1d1d1f,3px 3px #1d1d1f,-3px -3px #1d1d1f,3px -3px #1d1d1f,-3px 3px #1d1d1f,0 7px #1d1d1f}
 .combopop small{display:block;margin-top:6px;font-size:max(10px,.34em);color:#fff}
@@ -262,6 +284,17 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
   .pbox{height:250px}
   .top{max-width:520px}
 }
+/* Super Sudoku 16x16 */
+body.big{--bw:720px}
+#board.x16{grid-template-columns:repeat(16,minmax(0,1fr));grid-template-rows:repeat(16,minmax(0,1fr))}
+#board.x16 .c{font-size:clamp(11px,2.6vw,22px)}
+#board.x16 .c:nth-child(4n):not(:nth-child(16n)){border-right:2px solid var(--thick)}
+#board.x16 .c:nth-child(n+49):nth-child(-n+64),#board.x16 .c:nth-child(n+113):nth-child(-n+128),#board.x16 .c:nth-child(n+177):nth-child(-n+192){border-bottom:2px solid var(--thick)}
+#board.x16 .nts{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);font-size:clamp(5px,.9vw,9px);line-height:1}
+.pad.x16{grid-template-columns:repeat(8,1fr)}
+.x16 .cover{width:25%;height:25%}
+#pick.x16{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
+#pick button.chosen{visibility:visible;background:#fff;border-style:solid}
 </style>
 </head>
 <body>
@@ -283,9 +316,15 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
   <button class="mback" id="playBack">← Back</button>
 </section>
 
+<section id="sizeMenu" class="menu hidden">
+  <button class="mbtn easy" id="size9">Normal Sudoku<small>9 × 9</small></button>
+  <button class="mbtn bot" id="size16">Super Sudoku<small>16 × 16, numbers 0 to F</small></button>
+  <button class="mback" id="sizeBack">← Back</button>
+</section>
+
 <section id="botMenu" class="menu hidden">
   <button class="mbtn easy" id="botEasy">Easy</button>
-  <button class="mbtn" id="botMedium">Medium</button>
+  <button class="mbtn" id="botMedium">Normal</button>
   <button class="mbtn" id="botHard" disabled aria-disabled="true">Hard<small>Coming soon</small></button>
   <button class="mback" id="botBack">← Back</button>
 </section>
@@ -316,7 +355,8 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
     </aside>
     <div class="center">
       <div class="gbar hidden" id="graceBar"><b>GRACE PERIOD</b><span>Notes only. The draw starts in <b id="graceSecs">40</b>s</span></div>
-      <div id="board"></div>
+      <div class="cbar hidden" id="cloudBar" role="status"></div>
+      <div class="bwrap"><div id="board" class="x9"></div><div id="sky"></div><div id="pick" class="hidden"></div></div>
       <div class="legend hidden" id="legend"></div>
       <div class="pad" id="pad"></div>
       <div class="tools"><button id="notesBtn" aria-pressed="false">✏️ Notes: off</button><button id="clearN">Clear notes</button></div>
@@ -372,6 +412,9 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
       <li>If you miss 3 turns in a row because you stopped playing, you lose the match.</li>
     </ul>
 
+    <h3>SUPER SUDOKU</h3>
+    <p>A 16×16 board with 4×4 boxes, using <b>0 to 9 and A to F</b>. It starts with 6 bonuses, going down to 1 as the board fills. Cloud covers <b>2 boxes</b> and gives you 10 seconds to choose.</p>
+
     <h3>COMBOS</h3>
     <p>Answer correctly in <b>under 3 seconds</b> on your turns in a row to build a combo: 2x, 3x, 4x and beyond. A slower answer, a wrong one or running out of time resets it. Combos are just for show and give no extra stars.</p>
 
@@ -387,7 +430,8 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
     <div class="bonus"><i class="pui pu-steal"></i><div><b>Steal Stars</b>Take 15 stars from your opponent.<small>Moves after 3 turns.</small></div></div>
     <div class="bonus"><i class="pui pu-chance"></i><div><b>Second Chance</b>Your next wrong answer doesn't cost you the turn. You can try again.<small>Moves after 4 turns. Used up after one wrong answer.</small></div></div>
     <div class="bonus"><i class="pui pu-stars2"></i><div><b>Double Stars</b>The answer that collects it is worth twice the stars.<small>Rare. Moves after 2 turns.</small></div></div>
-    <div class="bonus"><i class="pui pu-mystery"></i><div><b>Mystery Box</b>Spins and gives you a random bonus: Steal Stars, Second Chance, Double Stars, or very rarely Double Turn.<small>Moves after 5 turns. The game pauses while the box opens.</small></div></div>
+    <div class="bonus"><i class="pui pu-cloud"></i><div><b>Cloud</b>Choose a 3x3 box to cover for your opponent's next turn. They can't enter numbers or notes there, but you can still use it (hover or tap to see through). You have 5 seconds to choose, or the game chooses.<small>Moves after 4 turns.</small></div></div>
+    <div class="bonus"><i class="pui pu-mystery"></i><div><b>Mystery Box</b>Spins and gives you a random bonus: Steal Stars, Second Chance, Double Stars, Cloud, or very rarely Double Turn.<small>Moves after 5 turns. The game pauses while the box opens.</small></div></div>
     <div class="bonus"><i class="pui pu-double"></i><div><b>Double Turn</b>Your opponent skips a turn, so you play again.<small>Only comes from the Mystery Box.</small></div></div>
 
     <h3>KEYBOARD</h3>
@@ -548,7 +592,7 @@ nameIn.addEventListener('input',function(){try{localStorage.setItem('sd_name',na
 function myName(){return nameIn.value.trim()}
 
 /* ---------- helpers ---------- */
-function show(id){if(id!=='end')stopVictory();['menu','playMenu','botMenu','wait','game','end'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)})}
+function show(id){if(id!=='end')stopVictory();['menu','playMenu','sizeMenu','botMenu','wait','game','end'].forEach(function(s){$(s).classList.toggle('hidden',s!==id)})}
 var toastT;
 function toast(t){var el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){el.classList.remove('on')},2200)}
 function genCode(){
@@ -557,7 +601,7 @@ function genCode(){
 }
 
 /* ---------- connection ---------- */
-var ws=null,code=null,botLevel=null,retry=0,closing=true,rt=null;
+var ws=null,code=null,botLevel=null,roomSize=9,retry=0,closing=true,rt=null;
 var S=null,sel=-1,oppSel=-1;
 
 function wsUrl(){return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+code}
@@ -567,7 +611,7 @@ function send(o){if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}
 function connect(){
   clearTimeout(rt);closing=false;
   var sock=new WebSocket(wsUrl());ws=sock;
-  sock.onopen=function(){retry=0;send({t:'hello',token:token,name:myName(),bot:botLevel||undefined})};
+  sock.onopen=function(){retry=0;send({t:'hello',token:token,name:myName(),bot:botLevel||undefined,size:roomSize})};
   sock.onmessage=function(e){var m;try{m=JSON.parse(e.data)}catch(x){return}handle(m)};
   sock.onclose=function(){
     if(closing||ws!==sock)return;
@@ -575,9 +619,11 @@ function connect(){
     rt=setTimeout(connect,Math.min(1000*Math.pow(2,retry++),8000));
   };
 }
-function enterRoom(c,level){
+function enterRoom(c,level,size){
   code=c;S=null;sel=-1;oppSel=-1;pending=false;notesGid=null;resetAnim();
   botLevel=level||null;
+  try{if(size)sessionStorage.setItem('sd_size_'+c,size);else size=+sessionStorage.getItem('sd_size_'+c)||9}catch(e){}
+  roomSize=size||9;
   try{if(level)sessionStorage.setItem('sd_bot_'+c,level);else botLevel=sessionStorage.getItem('sd_bot_'+c)||null}catch(e){}
   history.replaceState(null,'','?room='+c);
   $('waitTitle').textContent=botLevel?'Starting game…':'Connecting…';$('waitStatus').textContent='';
@@ -600,7 +646,8 @@ function handle(m){
   if(m.t!=='state')return;
   var fresh=!S||S.seq!==m.seq||S.phase!==m.phase;
   var prevCells=S&&S.gid===m.gid?puCells(S):null;
-  var prevTurn=S&&S.gid===m.gid?(S.phase==='playing'?S.turn:S.phase==='mystery'?-1:-2):-2;
+  if(m.board&&m.board.length&&m.board.length!==NN)setSize(m.board.length===256?16:9);
+  var prevTurn=S&&S.gid===m.gid?(S.phase==='playing'?S.turn:S.phase==='mystery'||S.phase==='cloudpick'?-1:-2):-2;
   m.at=performance.now()+(m.remaining||0);
   S=m;
   pending=false;
@@ -612,7 +659,7 @@ function handle(m){
   if(S.phase==='draw')startDraw();else stopDraw();
   if(S.phase==='intro')announceGrace();else stopIntro();
   if(S.phase==='playing'&&prevTurn!==-2&&prevTurn!==S.turn&&S.turn===S.you)SFX.play('turn',.45);
-  if((S.phase==='playing'||S.phase==='mystery')&&prevCells){
+  if((S.phase==='playing'||S.phase==='mystery'||S.phase==='cloudpick')&&prevCells){
     var moved=puCells(S).filter(function(c){return prevCells.indexOf(c)<0});
     if(moved.length){
       moved.forEach(pulseCell);SFX.play('warp');
@@ -623,7 +670,7 @@ function handle(m){
   if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},S.last&&S.last.pu?(S.last.got?10000:4500):2800)}
   render();
 }
-function puCells(st){var a=[];if(st&&st.pu)for(var i=0;i<81;i++)if(st.pu[i]&&!(st.board&&st.board[i]))a.push(i);return a}
+function puCells(st){var a=[];if(st&&st.pu)for(var i=0;i<NN;i++)if(st.pu[i]&&!(st.board&&st.board[i]))a.push(i);return a}
 function render(){
   if(!S)return;
   if(S.phase==='waiting'){show('wait');renderWait()}
@@ -658,7 +705,7 @@ if(navigator.share){
 var pending=false,notesMode=false,notes=zeros(),notesGid=null,lastBoard=null,lastGid=null;
 var shown=[0,0],logSeen=0,logGid=null,animTok=0,chain=Promise.resolve(),holdEnd=false;
 var canAnim=typeof Element.prototype.animate==='function'&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-function zeros(){return new Array(81).fill(0)}
+function zeros(){return new Array(NN).fill(0)}
 function stars(n){return n+(n===1?' star':' stars')}
 
 // Notes are private: they only live in this browser tab and are never sent to the server.
@@ -667,23 +714,23 @@ function syncNotes(gid){
   notesGid=gid;notes=zeros();sel=-1;
   try{
     var st=JSON.parse(sessionStorage.getItem('sd_notes_'+code)||'null');
-    if(st&&st.gid===gid&&Array.isArray(st.n)&&st.n.length===81)notes=st.n;
+    if(st&&st.gid===gid&&Array.isArray(st.n)&&st.n.length===NN)notes=st.n;
   }catch(e){}
 }
 // When a number is placed (by either player), that number can no longer be a candidate in
 // the same row, column or 3x3 box, so those notes are removed.
 function clearPeers(i,v){
-  var r=Math.floor(i/9),c=i%9,br=r-r%3,bc=c-c%3,bit=1<<v,ch=false;
-  for(var j=0;j<81;j++){
+  var r=Math.floor(i/N),c=i%N,br=r-r%BX,bc=c-c%BX,bit=1<<v,ch=false;
+  for(var j=0;j<NN;j++){
     if(j===i||!(notes[j]&bit))continue;
-    var rj=Math.floor(j/9),cj=j%9;
-    if(rj===r||cj===c||(rj>=br&&rj<br+3&&cj>=bc&&cj<bc+3)){notes[j]&=~bit;ch=true}
+    var rj=Math.floor(j/N),cj=j%N;
+    if(rj===r||cj===c||(rj>=br&&rj<br+BX&&cj>=bc&&cj<bc+BX)){notes[j]&=~bit;ch=true}
   }
   return ch;
 }
 function pruneNotes(){
   var first=!lastBoard||lastGid!==S.gid,ch=false;
-  for(var i=0;i<81;i++){
+  for(var i=0;i<NN;i++){
     var v=S.board[i];
     if(v&&(first||!lastBoard[i]))ch=clearPeers(i,v)||ch;
   }
@@ -692,21 +739,35 @@ function pruneNotes(){
 }
 function saveNotes(){try{sessionStorage.setItem('sd_notes_'+code,JSON.stringify({gid:notesGid,n:notes}))}catch(e){}}
 
-var boardEl=$('board');
-for(var i=0;i<81;i++){var d=document.createElement('div');d.className='c';d.dataset.i=i;d.addEventListener('click',onCell);boardEl.appendChild(d)}
-var padEl=$('pad'),padBtns=[];
-for(var n=1;n<=9;n++){(function(n){var b=document.createElement('button');b.textContent=n;b.addEventListener('click',function(){enter(n)});padEl.appendChild(b);padBtns.push(b)})(n)}
-
+var boardEl=$('board'),padEl=$('pad'),padBtns=[];
+var N=9,BX=3,NN=81;
+// how a value is shown: Super Sudoku uses the hex digits 0-9 and A-F
+function sym(v){return N===16?'0123456789ABCDEF'.charAt(v-1):String(v)}
+function buildBoard(){
+  boardEl.innerHTML='';padEl.innerHTML='';padBtns=[];
+  for(var i=0;i<NN;i++){var d=document.createElement('div');d.className='c';d.dataset.i=i;d.addEventListener('click',onCell);boardEl.appendChild(d)}
+  for(var n=1;n<=N;n++){(function(n){var b=document.createElement('button');b.textContent=sym(n);b.addEventListener('click',function(){enter(n)});padEl.appendChild(b);padBtns.push(b)})(n)}
+}
+function setSize(size){
+  N=size;BX=Math.sqrt(N);NN=N*N;
+  boardEl.className='x'+N;padEl.classList.toggle('x16',N===16);$('sky').className='x'+N;document.body.classList.toggle('big',N===16);
+  buildBoard();buildPick();
+  sel=-1;oppSel=-1;lastBoard=null;notesGid=null;
+}
 function isMyTurn(){return !!S&&S.phase==='playing'&&S.turn===S.you}
 function canMove(){return isMyTurn()&&!pending}
-function emptySel(){return !!S&&sel>=0&&!S.board[sel]}
-function digitCount(n){var c=0;if(S)for(var i=0;i<81;i++)if(S.board[i]===n)c++;return c}
-function digitDone(n){return digitCount(n)>=9}
+function emptySel(){return !!S&&sel>=0&&!S.board[sel]&&!blocked(sel)}
+function boxOf(i){return Math.floor(i/(N*BX))*BX+Math.floor((i%N)/BX)}
+// is this square hidden from me by the opponent's clouds?
+function blocked(i){return i>=0&&!!S&&!!S.cloud&&S.cloud.by!==S.you&&S.cloud.boxes.indexOf(boxOf(i))>=0}
+function digitCount(n){var c=0;if(S)for(var i=0;i<NN;i++)if(S.board[i]===n)c++;return c}
+function digitDone(n){return digitCount(n)>=N}
 // Tell the opponent which empty cell I am about to fill (only on my own turn).
 function reportSel(){send({t:'sel',i:(isMyTurn()&&emptySel())?sel:-1})}
 
 function onCell(e){
   if(!S||(S.phase!=='playing'&&S.phase!=='grace'&&S.phase!=='intro'))return;
+  if(blocked(+e.currentTarget.dataset.i)){toast('That box is hidden in clouds for this turn.');return}
   sel=+e.currentTarget.dataset.i;
   reportSel();render();
 }
@@ -731,7 +792,7 @@ $('clearN').addEventListener('click',clearNotes);
 /* ----- star log + animations ----- */
 function resetAnim(){
   stopVictory();vicGid=null;
-  stopDraw();drawGid=null;stopIntro();graceGid=null;closeMystery();[].forEach.call(document.querySelectorAll('.comboel'),function(el){el.remove()});$('fail').classList.add('hidden');
+  stopDraw();drawGid=null;stopIntro();graceGid=null;closeMystery();cloudKey='';$('sky').innerHTML='';$('pick').classList.add('hidden');$('cloudBar').classList.add('hidden');[].forEach.call(document.querySelectorAll('.comboel'),function(el){el.remove()});$('fail').classList.add('hidden');
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
@@ -803,9 +864,10 @@ var PU={
   mystery:{name:'Mystery Box',short:'spin for a random bonus',tip:'get this square right to spin for a random bonus.'},
   chance:{name:'Second Chance',short:'your next wrong answer is forgiven',tip:'get this square right and your next wrong answer won’t cost you the turn.'},
   stars2:{name:'Double Stars',short:'this answer earns double stars',tip:'get this square right to earn double stars for the answer.'},
+  cloud:{name:'Cloud',short:'hide a box from your opponent for one turn',tip:'get this square right to cover a box with clouds.'},
   double:{name:'Double Turn',short:'the opponent skips and you play again',tip:'the opponent skips a turn, so you play again.'}
 };
-var PU_ORDER=['steal','mystery','chance','stars2','double'];
+var PU_ORDER=['steal','mystery','chance','stars2','cloud','double'];
 // text for the star log (HTML) and for the status line (plain)
 function puLog(e){
   if(!e.pu)return '';
@@ -814,6 +876,7 @@ function puLog(e){
   else if(eff==='stars2')h+=': '+(e.pts/2)+' × 2';
   else if(eff==='chance')h+=': next wrong answer is forgiven';
   else if(eff==='double')h+=': plays again';
+  else if(eff==='cloud')h+=e.noroom?': no box left to cover':': clouds on the board';
   return h;
 }
 function puSentence(l,you){
@@ -822,6 +885,7 @@ function puSentence(l,you){
   if(eff==='steal')t+=l.steal?' and '+(me?'stole '+stars(l.steal)+' from the opponent':'lost '+stars(l.steal)+' to a steal'):' (nothing to steal)';
   else if(eff==='stars2')t+=' (Double Stars!)';
   else if(eff==='chance')t+=' and a Second Chance';
+  else if(eff==='cloud')t+=l.noroom?' (Cloud, but no box left to cover)':' and a Cloud';
   else if(eff==='double')t+=' and a Double Turn: '+(me?'the opponent skips and you play again':'you skip and they play again');
   return t;
 }
@@ -842,6 +906,7 @@ function mysterySpin(eff,slot,tok){
       ds.textContent=eff==='stars2'?'This answer is worth twice the stars.'
         :eff==='steal'?'15 stars are taken from the opponent.'
         :eff==='chance'?'The next wrong answer is forgiven.'
+        :eff==='cloud'?'Choose a box to hide from the opponent.'
         :'The opponent skips a turn.';
       SFX.play('stop');SFX.play('win',.3);
       if(canAnim)ic.animate([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:500,easing:'cubic-bezier(.34,1.56,.64,1)'});
@@ -1102,27 +1167,27 @@ function syncLog(){
 
 function notesHtml(m){
   var h='<div class="nts">';
-  for(var d=1;d<=9;d++)h+='<span>'+(((m>>d)&1)?d:'')+'</span>';
+  for(var d=1;d<=N;d++)h+='<span>'+(((m>>d)&1)?sym(d):'')+'</span>';
   return h+'</div>';
 }
 function renderGame(){
   var you=S.you,opp=1-you,mine=isMyTurn(),cells=boardEl.children;
-  var sv=sel>=0?S.board[sel]:0,dirty=false,cnt=[0,0,0,0,0,0,0,0,0,0];
-  for(var i=0;i<81;i++){
+  var sv=sel>=0?S.board[sel]:0,dirty=false,cnt=new Array(N+1).fill(0);
+  for(var i=0;i<NN;i++){
     var el=cells[i],v=S.board[i],cl='c';
     if(v)cnt[v]++;
     if(v&&notes[i]){notes[i]=0;dirty=true}
     var sig=v?'v'+v:(notes[i]?'n'+notes[i]:'');
     if(el._sig!==sig){
       el._sig=sig;
-      if(v)el.textContent=v;else if(notes[i])el.innerHTML=notesHtml(notes[i]);else el.textContent='';
+      if(v)el.textContent=sym(v);else if(notes[i])el.innerHTML=notesHtml(notes[i]);else el.textContent='';
     }
     if(S.given[i])cl+=' g';else if(S.owner[i]>=0)cl+=' o'+S.owner[i];
     if(!v&&S.pu&&S.pu[i])cl+=' pu pu-'+S.pu[i]+(notes[i]?' hasn':'');
     if(sel>=0){
       if(i===sel)cl+=' sel';
       else if(sv&&v===sv)cl+=' same'; // other copies of the clicked number (their own lines are NOT shown)
-      else if(Math.floor(i/9)===Math.floor(sel/9)||i%9===sel%9||(Math.floor(i/27)===Math.floor(sel/27)&&Math.floor((i%9)/3)===Math.floor((sel%9)/3)))cl+=' peer'; // row, column and box of the clicked cell only
+      else if(Math.floor(i/N)===Math.floor(sel/N)||i%N===sel%N||boxOf(i)===boxOf(sel))cl+=' peer'; // row, column and box of the clicked cell only
     }
     if(!mine&&oppSel===i)cl+=' os'+S.turn;
     el.className=cl;
@@ -1134,7 +1199,8 @@ function renderGame(){
     $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
     $('badge'+p).classList.toggle('hidden',!(S.shield&&S.shield[p])||(S.phase==='mystery'&&S.last&&S.last.got==='chance'&&S.last.slot===p));
   }
-  var paused=S.phase==='mystery';
+  var paused=S.phase==='mystery'||S.phase==='cloudpick';
+  if(blocked(sel))sel=-1;
   var grace=S.phase==='grace'||S.phase==='intro',drawing=S.phase==='draw',pre=grace||drawing;
   $('graceBar').classList.toggle('hidden',!grace);
   var rows=[];
@@ -1148,7 +1214,7 @@ function renderGame(){
   $('turnTxt').textContent=paused?'Game paused':grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
   $('turnTxt').style.color=pre||paused?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
   $('fill').style.background=pre?'#f0a500':(S.turn?'var(--p2)':'var(--p1)');
-  var empty=0;for(i=0;i<81;i++)if(!S.board[i])empty++;
+  var empty=0;for(i=0;i<NN;i++)if(!S.board[i])empty++;
   $('left').textContent=empty+' left';
   var act=notesActive(),ok=emptySel()&&(act||canMove());
   $('pad').classList.toggle('notes',act);
@@ -1158,9 +1224,9 @@ function renderGame(){
   nb.disabled=(S.phase==='playing'&&!mine)||pre||paused; // while waiting, numbers are always notes
   nb.title=nb.disabled?(pre?'Numbers can’t be entered until the game starts':'While your opponent plays, numbers you enter are saved as notes'):'';
   padBtns.forEach(function(b,k){
-    var done=cnt[k+1]>=9; // all nine of this number are on the board
+    var done=cnt[k+1]>=N; // every copy of this number is on the board
     b.classList.toggle('done',done);
-    b.title=done?'All nine '+(k+1)+'s are placed':'';
+    b.title=done?'Every '+sym(k+1)+' is placed':'';
     b.disabled=done||!ok;
   });
   $('clearN').disabled=!(emptySel()&&notes[sel]);
@@ -1178,13 +1244,15 @@ function renderGame(){
     else t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'… you can write notes meanwhile.';
   }
   if(paused){ // the clock stands still
-    t='Mystery Box! The game continues in a moment.';
+    t='Bonus time! The game continues in a moment.';
     $('fill').style.width='100%';$('fill').style.background='#9b5de5';$('secs').textContent='';
   }
   $('msg').textContent=t;
+  renderClouds();
   tick();
 }
 function tick(){
+  if(S&&S.phase==='cloudpick'){cloudTick();return}
   if(!S||(S.phase!=='playing'&&S.phase!=='grace'&&S.phase!=='intro'))return;
   var rem=Math.max(0,(S.at-performance.now())/1000);
   if(S.phase==='intro'){ // the message is showing: the grace timer has not started yet
@@ -1197,6 +1265,101 @@ function tick(){
   if(S.phase==='grace')$('graceSecs').textContent=Math.ceil(rem);
 }
 setInterval(tick,100);
+
+/* ---------- cloud bonus ---------- */
+var pickEl=$('pick'),cloudKey='',hoverBox=-1;
+function buildPick(){
+  pickEl.innerHTML='';pickEl.className='hidden x'+N;
+  for(var b=0;b<N;b++){(function(b){
+    var btn=document.createElement('button');btn.setAttribute('aria-label','Cover box '+(b+1));
+    btn.addEventListener('click',function(){btn.disabled=true;btn.classList.add('chosen');send({t:'cloud',b:b})});
+    pickEl.appendChild(btn);
+  })(b)}
+}
+buildBoard();buildPick();
+// the picker opens once the last 5 seconds of the pause begin (the animations play before that)
+function cloudTick(){
+  var p=S.cloudPick;if(!p)return;
+  var rem=Math.max(0,(S.at-performance.now())/1000),open=rem<=p.ms/1000,me=p.by===S.you,bar=$('cloudBar');
+  bar.classList.toggle('hidden',!open);
+  pickEl.classList.toggle('hidden',!(open&&me));
+  if(!open)return;
+  var left=p.need-p.chosen.length,what=left>1?left+' boxes':p.need>1?'1 more box':'a box';
+  bar.textContent=me?'Choose '+what+' to cover: '+Math.ceil(rem)+'s':S.names[p.by]+' is choosing where the clouds go: '+Math.ceil(rem)+'s';
+  [].forEach.call(pickEl.children,function(btn,b){var got=p.chosen.indexOf(b)>=0;btn.classList.toggle('chosen',got);btn.disabled=got||p.boxes.indexOf(b)<0});
+}
+// A new random pile every time. Each cloud rests fully inside the box; they fly in from the left, right or above.
+function cloudLayout(){
+  var out=[],N=11,EDGE=3; // EDGE leaves room for the drifting, so nothing crosses the box's border
+  function rnd(a,b){return a+Math.random()*(b-a)}
+  for(var k=0;k<N;k++){
+    var w=k<4?rnd(52,66):rnd(30,50),ht=w*9/13,best=null,far=-1;
+    // try a few random spots and keep the one furthest from the others, so there are no big bare patches
+    for(var t=0;t<6;t++){
+      var x=rnd(EDGE,100-EDGE-w),y=rnd(0,100-ht),near=1e9;
+      out.forEach(function(o){near=Math.min(near,Math.hypot(x+w/2-o.x-o.w/2,y+ht/2-o.y-o.h/2))});
+      if(near>far){far=near;best={x:x,y:y,w:w,h:ht}}
+    }
+    out.push(best);
+  }
+  // one extra cloud at every corner and side, nudged a little so they don't line up
+  [[0,0],[.5,0],[1,0],[0,.5],[1,.5],[0,1],[.5,1],[1,1]].forEach(function(p){
+    var w=rnd(32,44),ht=w*9/13;
+    function place(f,size){ // f: 0 = near side, .5 = middle, 1 = far side
+      var room=100-2*EDGE-size,at=f===0?rnd(0,7):f===1?room-rnd(0,7):room/2+rnd(-10,10);
+      return EDGE+at;
+    }
+    out.push({x:place(p[0],w),y:place(p[1],ht),w:w,h:ht});
+  });
+  return out.sort(function(){return Math.random()-.5}); // random stacking order
+}
+function buildCover(box){
+  function rnd(a,b){return a+Math.random()*(b-a)}
+  var cover=document.createElement('div');cover.className='cover';cover.dataset.box=box;
+  cover.style.left=(box%BX)*100/BX+'%';cover.style.top=Math.floor(box/BX)*100/BX+'%';
+  cloudLayout().forEach(function(c,k){
+    var el=document.createElement('div');el.className='puff';
+    el.style.left=c.x+'%';el.style.top=c.y+'%';el.style.width=c.w+'%';
+    if(Math.random()<.5)el.style.scale='-1 1'; // mirrored
+    cover.appendChild(el);
+    if(!canAnim)return;
+    // fly in from the direction the cloud ends up in: every side and every corner
+    var ax=c.x+c.w/2-50+rnd(-8,8),ay=c.y+c.h/2-50+rnd(-8,8),len=Math.hypot(ax,ay)||1;
+    var from='translate('+(ax/len*180).toFixed(0)+'%,'+(ay/len*250).toFixed(0)+'%)';
+    var delay=Math.random()*450;
+    el.animate([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:650+Math.random()*350,delay:delay,easing:'cubic-bezier(.22,1,.36,1)',fill:'backwards'});
+    var d=(.8+Math.random()*1.7)*(Math.random()<.5?-1:1);
+    el.animate([{translate:-d+'% 0'},{translate:d+'% 0'}],{duration:1600+Math.random()*1600,direction:'alternate',iterations:Infinity,easing:'ease-in-out'});
+  });
+  return cover;
+}
+function renderClouds(){
+  [].forEach.call(boardEl.children,function(cell,i){cell.classList.toggle('hid',blocked(i))});
+  var sky=$('sky'),c=S.cloud,key=c?S.gid+':'+c.id+':'+c.boxes.join(','):'';
+  if(S.phase!=='cloudpick'){$('cloudBar').classList.add('hidden');pickEl.classList.add('hidden')}
+  if(key!==cloudKey){
+    cloudKey=key;
+    [].slice.call(sky.children).forEach(function(old){ // the old clouds fade away
+      if(!canAnim){old.remove();return}
+      old.animate([{opacity:getComputedStyle(old).opacity},{opacity:0,transform:'translateY(-30%)'}],{duration:500,fill:'forwards'}).onfinish=function(){old.remove()};
+    });
+    if(c){c.boxes.forEach(function(x){sky.appendChild(buildCover(x))});SFX.play('warp')}
+  }
+  seeThrough();
+}
+// Only the player who made the clouds can look through them: hover the box, or tap a square in it.
+function seeThrough(){
+  var c=S&&S.cloud;
+  [].forEach.call($('sky').children,function(el){
+    var box=+el.dataset.box,mine=!!c&&c.by===S.you&&c.boxes.indexOf(box)>=0;
+    el.classList.toggle('clear',mine&&(hoverBox===box||(sel>=0&&boxOf(sel)===box)));
+  });
+}
+boardEl.addEventListener('pointerover',function(e){
+  if(e.pointerType!=='mouse')return;
+  var cell=e.target.closest('.c');hoverBox=cell?boxOf(+cell.dataset.i):-1;seeThrough();
+});
+boardEl.addEventListener('pointerleave',function(){hoverBox=-1;seeThrough()});
 
 /* ---------- grace period announcement ---------- */
 var graceGid=null,introTok=0;
@@ -1286,14 +1449,18 @@ function startDraw(){
 
 document.addEventListener('keydown',function(e){
   if(!S||(S.phase!=='playing'&&S.phase!=='grace'&&S.phase!=='intro')||e.target.tagName==='INPUT')return;
-  if(e.key>='1'&&e.key<='9'){enter(+e.key);return}
+  var key=N===16?'0123456789abcdef'.indexOf(e.key.toLowerCase())+1:'123456789'.indexOf(e.key)+1;
+  if(e.key.length===1&&key>0&&!e.ctrlKey&&!e.metaKey){enter(key);return}
   if(e.key==='n'||e.key==='N'){if(isMyTurn())setNotesMode(!notesMode);return}
   if(sel<0)return;
   if(e.key==='Backspace'||e.key==='Delete'){clearNotes();return}
-  var d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-9,ArrowDown:9}[e.key];
+  var d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-N,ArrowDown:N}[e.key];
   if(d){
     var j=sel+d;
-    if(j>=0&&j<81&&!(d===-1&&sel%9===0)&&!(d===1&&sel%9===8)){sel=j;reportSel();render()}
+    var k=sel;
+    // step over squares that are under clouds
+    do{if((d===-1&&k%N===0)||(d===1&&k%N===N-1)){k=-1;break}k+=d}while(k>=0&&k<NN&&blocked(k));
+    if(k>=0&&k<NN){sel=k;reportSel();render()}
     e.preventDefault();
   }
 });
@@ -1398,13 +1565,19 @@ $('rematch').addEventListener('click',function(){send({t:'rematch'})});
 $('toMenu').addEventListener('click',leaveRoom);
 
 /* ---------- menu ---------- */
-$('friend').addEventListener('click',function(){enterRoom(genCode())});
+var forBot=false,pickSize=9;
+$('friend').addEventListener('click',function(){forBot=false;show('sizeMenu')});
+$('sizeBack').addEventListener('click',function(){show(forBot?'playMenu':'menu')});
+[9,16].forEach(function(size){$('size'+size).addEventListener('click',function(){
+  pickSize=size;
+  if(forBot)show('botMenu');else enterRoom(genCode(),undefined,size);
+})});
 $('play').addEventListener('click',function(){show('playMenu')});
 $('playBack').addEventListener('click',function(){show('menu')});
-$('vsBot').addEventListener('click',function(){show('botMenu')});
-$('botBack').addEventListener('click',function(){show('playMenu')});
-$('botEasy').addEventListener('click',function(){enterRoom(genCode(),'easy')});
-$('botMedium').addEventListener('click',function(){enterRoom(genCode(),'medium')});
+$('vsBot').addEventListener('click',function(){forBot=true;show('sizeMenu')});
+$('botBack').addEventListener('click',function(){show('sizeMenu')});
+$('botEasy').addEventListener('click',function(){enterRoom(genCode(),'easy',pickSize)});
+$('botMedium').addEventListener('click',function(){enterRoom(genCode(),'medium',pickSize)});
 $('cancel').addEventListener('click',leaveRoom);
 
 /* ---------- how to play ---------- */

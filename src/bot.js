@@ -4,32 +4,33 @@ import { cands } from "./sudoku.js";
 // and the longer the bot waits the fewer points it earns.
 export const BOTS = {
   easy:   { name: "Easy Bot",   min: 9000, max: 20000 },
-  medium: { name: "Medium Bot", min: 4000, max: 11000 },
+  medium: { name: "Normal Bot", min: 4000, max: 11000 },
 };
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const otherDigit = (n) => { let d; do { d = 1 + Math.floor(Math.random() * 9); } while (d === n); return d; };
+const otherDigit = (n, N) => { let d; do { d = 1 + Math.floor(Math.random() * N); } while (d === n); return d; };
 
-// All 27 rows, columns and boxes, as lists of cell indexes.
-const UNITS = (() => {
-  const u = [], r9 = [...Array(9).keys()];
-  for (let k = 0; k < 9; k++) {
-    u.push(r9.map((c) => k * 9 + c));
-    u.push(r9.map((r) => r * 9 + k));
-    const br = Math.floor(k / 3) * 3, bc = (k % 3) * 3;
-    u.push(r9.map((j) => (br + Math.floor(j / 3)) * 9 + bc + (j % 3)));
+// All rows, columns and boxes, as lists of cell indexes.
+function unitsFor(N) {
+  const B = Math.sqrt(N), u = [], line = [...Array(N).keys()];
+  for (let k = 0; k < N; k++) {
+    u.push(line.map((c) => k * N + c));
+    u.push(line.map((r) => r * N + k));
+    const br = Math.floor(k / B) * B, bc = (k % B) * B;
+    u.push(line.map((j) => (br + Math.floor(j / B)) * N + bc + (j % B)));
   }
   return u;
-})();
+}
 
 // A digit that can only go in one cell of a row, column or box.
-function hiddenSingle(board, cand) {
+function hiddenSingle(board, cand, blocked) {
   const found = [];
-  for (const unit of UNITS) {
-    for (let d = 1; d <= 9; d++) {
+  const N = Math.sqrt(board.length);
+  for (const unit of unitsFor(N)) {
+    for (let d = 1; d <= N; d++) {
       if (unit.some((i) => board[i] === d)) continue;
       const spots = unit.filter((i) => !board[i] && cand[i].includes(d));
-      if (spots.length === 1) found.push({ i: spots[0], n: d });
+      if (spots.length === 1 && !blocked(spots[0])) found.push({ i: spots[0], n: d });
     }
   }
   return found.length ? pick(found) : null;
@@ -37,17 +38,18 @@ function hiddenSingle(board, cand) {
 
 // Chooses a cell and a number using only what is visible on the board
 // (it never looks at the solution). Guessing can be wrong, like a human.
-export function botChoose(level, board, pu) {
-  const empty = [], cand = new Array(81).fill(null);
-  for (let i = 0; i < 81; i++) if (!board[i]) { empty.push(i); cand[i] = cands(board, i); }
-  if (!empty.length) return null;
-  const singles = empty.filter((i) => cand[i].length === 1);
+export function botChoose(level, board, pu, blocked = () => false) {
+  const empty = [], cand = new Array(board.length).fill(null);
+  for (let i = 0; i < board.length; i++) if (!board[i]) { empty.push(i); cand[i] = cands(board, i); }
+  const open = empty.filter((i) => !blocked(i)); // squares not hidden under clouds
+  if (!open.length) return null;
+  const singles = open.filter((i) => cand[i].length === 1);
 
   if (level === "easy") {
     // Sometimes spots the obvious cell, otherwise tries a random one.
-    const i = singles.length && Math.random() < 0.65 ? pick(singles) : pick(empty);
+    const i = singles.length && Math.random() < 0.65 ? pick(singles) : pick(open);
     let n = cand[i].length ? pick(cand[i]) : 1;
-    if (Math.random() < 0.08) n = otherDigit(n); // careless slip
+    if (Math.random() < 0.08) n = otherDigit(n, Math.sqrt(board.length)); // careless slip
     return { i, n };
   }
 
@@ -58,14 +60,14 @@ export function botChoose(level, board, pu) {
     const prize = pu ? singles.filter((j) => pu[j]) : [];
     i = pick(prize.length ? prize : singles); n = cand[i][0];
   } else {
-    const h = hiddenSingle(board, cand);
+    const h = hiddenSingle(board, cand, blocked);
     if (h) { i = h.i; n = h.n; }
     else {
-      const fewest = Math.min(...empty.map((j) => cand[j].length));
-      i = pick(empty.filter((j) => cand[j].length === fewest));
+      const fewest = Math.min(...open.map((j) => cand[j].length));
+      i = pick(open.filter((j) => cand[j].length === fewest));
       n = cand[i].length ? pick(cand[i]) : 1;
     }
   }
-  if (Math.random() < 0.03) n = otherDigit(n);
+  if (Math.random() < 0.03) n = otherDigit(n, Math.sqrt(board.length));
   return { i, n };
 }
