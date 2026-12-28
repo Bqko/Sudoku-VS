@@ -163,12 +163,28 @@ button{font:inherit;cursor:pointer}
 .pui.pu-stars2{background-image:var(--pu-stars2)}
 .pui.big{width:72px;height:72px}
 .pbadge{margin-top:8px;padding:4px 8px;border:2px solid #1d1d1f;border-radius:8px;background:#ffd6e0;color:#2a2118;font-size:.78rem;font-weight:700;line-height:1.3}
-#mys{position:fixed;left:0;right:0;top:12%;z-index:66;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
-.mysbox{width:min(300px,100%);padding:12px 14px 14px;border:5px solid #1d1d1f;border-radius:14px;background:#d9c2ff;color:#2a2118;text-align:center;box-shadow:0 8px 0 #1d1d1f,0 0 30px rgba(0,0,0,.45);animation:mysin .3s cubic-bezier(.34,1.56,.64,1) both}
-@keyframes mysin{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
-.mysbox h3{margin:0 0 8px;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5}
-.mysbox .pui{margin:2px auto;display:block}
-.mysbox p{margin:8px 0 0;font-family:"Press Start 2P",monospace;font-size:.7rem;line-height:1.5;min-height:1.5em;color:#5b2aa8}
+/* mystery box: full-screen animation while the game is paused */
+#mys{position:fixed;inset:0;z-index:85;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(14,8,28,.72);animation:dfade .3s ease-out both}
+html.mblur main{filter:blur(5px)}
+html.mblur body::before{filter:blur(5px);transform:scale(1.05)}
+.mysscene{width:min(340px,100%);text-align:center;color:#fff}
+.mysscene h3{margin:0;font-family:"Press Start 2P",monospace;font-size:1.1rem;line-height:1.5;color:#e5d4ff;text-shadow:0 4px 0 #1d1d1f}
+#mysWho{margin:8px 0 0;font-weight:700}
+.mysstage{position:relative;height:240px}
+.mysrays{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px 0 0 -150px;border-radius:50%;background:repeating-conic-gradient(#ffd21f66 0 12deg,transparent 12deg 30deg);-webkit-mask:radial-gradient(closest-side,#000 30%,transparent);mask:radial-gradient(closest-side,#000 30%,transparent);opacity:0;transition:opacity .3s}
+.mysprize{position:absolute;left:50%;top:92px;width:72px;height:72px;margin-left:-36px;opacity:0;transform:translateY(40px) scale(.4);transition:opacity .25s,transform .35s cubic-bezier(.34,1.56,.64,1)}
+.mysprize .pui{display:block;width:72px;height:72px}
+.mychest{position:absolute;left:50%;bottom:8px;width:168px;height:144px;margin-left:-84px;overflow:visible}
+.mylid{transform-origin:12px 40px;transform-box:view-box;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+#mys.shake .mychest{animation:myshake .4s linear infinite}
+#mys.open .mylid{transform:translateY(-10px) rotate(-24deg)}
+#mys.open .mysprize{opacity:1;transform:translateY(-52px) scale(1)}
+#mys.open .mysrays{opacity:1;animation:myspin 6s linear infinite}
+#mysLabel{margin:10px 0 0;min-height:3em;font-family:"Press Start 2P",monospace;font-size:.85rem;line-height:1.5;color:#ffe45c;text-shadow:0 3px 0 #1d1d1f}
+#mysDesc{margin:0;min-height:2.8em;font-size:.95rem;line-height:1.4}
+@keyframes myshake{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes myspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#mys,#mys .mychest,#mys .mysrays{animation:none!important}}
 
 /* wrong answer / time's up banner */
 #fail{position:fixed;left:0;right:0;top:13%;z-index:68;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
@@ -361,7 +377,7 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
     <div class="bonus"><i class="pui pu-steal"></i><div><b>Steal Stars</b>Take 15 stars from your opponent.<small>Moves after 3 turns.</small></div></div>
     <div class="bonus"><i class="pui pu-chance"></i><div><b>Second Chance</b>Your next wrong answer doesn't cost you the turn. You can try again.<small>Moves after 4 turns. Used up after one wrong answer.</small></div></div>
     <div class="bonus"><i class="pui pu-stars2"></i><div><b>Double Stars</b>The answer that collects it is worth twice the stars.<small>Rare. Moves after 2 turns.</small></div></div>
-    <div class="bonus"><i class="pui pu-mystery"></i><div><b>Mystery Box</b>Spins and gives you a random bonus: Steal Stars, Second Chance, Double Stars, or very rarely Double Turn.<small>Moves after 5 turns.</small></div></div>
+    <div class="bonus"><i class="pui pu-mystery"></i><div><b>Mystery Box</b>Spins and gives you a random bonus: Steal Stars, Second Chance, Double Stars, or very rarely Double Turn.<small>Moves after 5 turns. The game pauses while the box opens.</small></div></div>
     <div class="bonus"><i class="pui pu-double"></i><div><b>Double Turn</b>Your opponent skips a turn, so you play again.<small>Only comes from the Mystery Box.</small></div></div>
 
     <h3>KEYBOARD</h3>
@@ -371,7 +387,30 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
   </div>
 </div>
 <div id="fail" class="hidden" role="alert"><div class="failbox" id="failBox"><h3 id="failTitle"></h3><p id="failSub"></p></div></div>
-<div id="mys" class="hidden" role="status" aria-live="polite"><div class="mysbox"><h3>MYSTERY BOX</h3><i class="pui big" id="mysIcon"></i><p id="mysLabel"></p></div></div>
+<div id="mys" class="hidden" role="status" aria-live="polite">
+  <div class="mysscene">
+    <h3>MYSTERY BOX</h3>
+    <p id="mysWho"></p>
+    <div class="mysstage">
+      <div class="mysrays"></div>
+      <svg class="mychest" viewBox="0 0 112 96" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="12" y="40" width="88" height="52" fill="#1d1d1f"/>
+        <rect x="16" y="44" width="80" height="44" fill="#9b5de5"/>
+        <rect x="16" y="76" width="80" height="12" fill="#6b3fb3"/>
+        <rect x="48" y="44" width="16" height="44" fill="#ffd21f"/>
+        <g class="mylid">
+          <rect x="8" y="20" width="96" height="24" fill="#1d1d1f"/>
+          <rect x="12" y="24" width="88" height="16" fill="#c9a0ff"/>
+          <rect x="48" y="24" width="16" height="16" fill="#ffd21f"/>
+        </g>
+        <path fill="#fff" d="M32 52h12v4h4v8h-4v4h-4v4h-4v-8h4v-4h4v-4h-8v4h-4v-4h4zM36 76h4v4h-4z"/>
+      </svg>
+      <div class="mysprize"><i class="pui" id="mysIcon"></i></div>
+    </div>
+    <p id="mysLabel"></p>
+    <p id="mysDesc"></p>
+  </div>
+</div>
 <div id="draw" class="hidden" role="dialog" aria-modal="true" aria-label="Choosing who goes first">
   <div class="dblur"></div>
   <div class="slot">
@@ -549,7 +588,7 @@ function handle(m){
   if(m.t!=='state')return;
   var fresh=!S||S.seq!==m.seq||S.phase!==m.phase;
   var prevCells=S&&S.gid===m.gid?puCells(S):null;
-  var prevTurn=S&&S.phase==='playing'&&S.gid===m.gid?S.turn:-2;
+  var prevTurn=S&&S.gid===m.gid?(S.phase==='playing'?S.turn:S.phase==='mystery'?-1:-2):-2;
   m.at=performance.now()+(m.remaining||0);
   S=m;
   pending=false;
@@ -561,7 +600,7 @@ function handle(m){
   if(S.phase==='draw')startDraw();else stopDraw();
   if(S.phase==='intro')announceGrace();else stopIntro();
   if(S.phase==='playing'&&prevTurn!==-2&&prevTurn!==S.turn&&S.turn===S.you)SFX.play('turn',.45);
-  if(S.phase==='playing'&&prevCells){
+  if((S.phase==='playing'||S.phase==='mystery')&&prevCells){
     var moved=puCells(S).filter(function(c){return prevCells.indexOf(c)<0});
     if(moved.length){
       moved.forEach(pulseCell);SFX.play('warp');
@@ -569,7 +608,7 @@ function handle(m){
     }
   }
   // let the last star land before the result screen replaces the board
-  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},S.last&&S.last.pu?(S.last.got?7500:4500):2800)}
+  if(S.phase==='over'&&anim){holdEnd=true;setTimeout(function(){holdEnd=false;render()},S.last&&S.last.pu?(S.last.got?10000:4500):2800)}
   render();
 }
 function puCells(st){var a=[];if(st&&st.pu)for(var i=0;i<81;i++)if(st.pu[i]&&!(st.board&&st.board[i]))a.push(i);return a}
@@ -680,7 +719,7 @@ $('clearN').addEventListener('click',clearNotes);
 /* ----- star log + animations ----- */
 function resetAnim(){
   stopVictory();vicGid=null;
-  stopDraw();drawGid=null;stopIntro();graceGid=null;$('mys').classList.add('hidden');$('fail').classList.add('hidden');
+  stopDraw();drawGid=null;stopIntro();graceGid=null;closeMystery();$('fail').classList.add('hidden');
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
@@ -713,14 +752,14 @@ function pulseBox(slot){
 // A big pixel-art star pops out of the square, hovers for a beat, then flies to the
 // player's box along a curve: it rises a little first and then sweeps left/right.
 // Easing: ease-out-back for the pop (slight overshoot), ease-in-out cubic along the curve.
-function flyStar(i,slot,pts,done){
+function flyStar(i,slot,pts,done,label){
   var cell=boardEl.children[i],tgt=$('star'+slot);
   if(!canAnim||!cell||!tgt){done();return}
   var a=cell.getBoundingClientRect(),b=tgt.getBoundingClientRect();
   if(!b.width){done();return}
   var sx=a.left+a.width/2,sy=a.top+a.height/2,dx=b.left+b.width/2-sx,dy=b.top+b.height/2-sy;
   var el=document.createElement('div');el.className='flystar';
-  el.innerHTML='<i class="px"></i><span>+'+pts+'</span>';
+  el.innerHTML='<i class="px"></i><span>'+(label||'+'+pts)+'</span>';
   el.style.left=sx+'px';el.style.top=sy+'px';
   document.body.appendChild(el);
   function tf(x,y,sc,r){return 'translate('+x+'px,'+y+'px) translate(-50%,-50%) scale('+sc+') rotate('+r+'deg)'}
@@ -760,7 +799,7 @@ function puLog(e){
   if(!e.pu)return '';
   var eff=e.got||e.pu,h='<br><i class="pui pu-'+e.pu+'"></i> '+(e.got?'Mystery Box gave <b>'+PU[eff].name+'</b>':'<b>'+PU[eff].name+'</b>');
   if(eff==='steal')h+=e.steal?': stole <b>'+stars(e.steal)+'</b>':': nothing to steal';
-  else if(eff==='stars2')h+=': stars doubled';
+  else if(eff==='stars2')h+=': '+(e.pts/2)+' × 2';
   else if(eff==='chance')h+=': next wrong answer is forgiven';
   else if(eff==='double')h+=': plays again';
   return h;
@@ -775,30 +814,46 @@ function puSentence(l,you){
   return t;
 }
 function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
-// The Mystery Box spins through the power-ups and lands on the prize.
-function mysterySpin(eff,tok){
+// The Mystery Box takes over the screen: it shakes, opens, spins through the prizes and lands on one.
+// The server keeps the game paused while this runs (see MYSTERY_MS in src/index.js).
+function closeMystery(){$('mys').className='hidden';document.documentElement.classList.remove('mblur')}
+function mysterySpin(eff,slot,tok){
   return new Promise(function(res){
-    var box=$('mys'),ic=$('mysIcon'),lb=$('mysLabel');
-    if(!canAnim){res();return}
-    box.classList.remove('hidden');lb.textContent='';
+    var box=$('mys'),ic=$('mysIcon'),lb=$('mysLabel'),ds=$('mysDesc');
+    lb.textContent='';ds.textContent='';
+    $('mysWho').textContent=S&&slot===S.you?'You opened it!':(S?S.names[slot]:'Your opponent')+' opened it!';
+    box.className='';document.documentElement.classList.add('mblur');
+    function alive(){if(tok===animTok&&S)return true;closeMystery();res();return false}
+    function land(){
+      ic.className='pui pu-'+eff;
+      lb.textContent=PU[eff].name.toUpperCase()+'!';
+      ds.textContent=eff==='stars2'?'This answer is worth twice the stars.'
+        :eff==='steal'?'15 stars are taken from the opponent.'
+        :eff==='chance'?'The next wrong answer is forgiven.'
+        :'The opponent skips a turn.';
+      SFX.play('stop');SFX.play('win',.3);
+      if(canAnim)ic.animate([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:500,easing:'cubic-bezier(.34,1.56,.64,1)'});
+      setTimeout(function(){closeMystery();res()},1500);
+    }
+    if(!canAnim){box.className='open';land();return} // reduced motion: just show the prize
     var seq=[],last='',k;
-    for(k=0;k<16;k++){var c;do{c=PU_ORDER[Math.floor(Math.random()*PU_ORDER.length)]}while(c===last||(k===15&&c===eff));seq.push(c);last=c}
+    for(k=0;k<14;k++){var c;do{c=PU_ORDER[Math.floor(Math.random()*PU_ORDER.length)]}while(c===last||(k===13&&c===eff));seq.push(c);last=c}
     seq.push(eff);
     var i=0,d=70;
     function step(){
-      if(tok!==animTok){box.classList.add('hidden');res();return}
-      ic.className='pui big pu-'+seq[i];
+      if(!alive())return;
       if(i<seq.length-1){
+        ic.className='pui pu-'+seq[i];
         SFX.play('tick',0,i/seq.length);
         i++;d*=1.14;setTimeout(step,d);
-      }else{
-        lb.textContent=PU[eff].name.toUpperCase()+'!';
-        SFX.play('stop');setTimeout(function(){SFX.play('win')},300);
-        ic.animate([{transform:'scale(1)'},{transform:'scale(1.4)'},{transform:'scale(1)'}],{duration:500,easing:'cubic-bezier(.34,1.56,.64,1)'});
-        setTimeout(function(){box.classList.add('hidden');res()},1500);
-      }
+      }else land();
     }
-    step();
+    box.className='shake';
+    [0,.4,.8].forEach(function(t){SFX.play('lever',t)});
+    setTimeout(function(){
+      if(!alive())return;
+      box.className='open';SFX.play('power');step();
+    },1200);
   });
 }
 // Stolen stars fly from the victim's box to the thief's box, then the scores change.
@@ -901,25 +956,37 @@ function enqueue(log,k){
     if(tok!==animTok){res();return}
     var fin=false;function end(){if(!fin){fin=true;res()}}
     var eff=e.got||e.pu;
-    setTimeout(end,e.pu==='mystery'?9500:eff==='steal'?4800:e.pu?3200:2300);
+    var box=e.pu==='mystery';
+    // a safety net in case an animation never reports that it finished
+    setTimeout(end,box?12000:eff==='steal'?4800:e.pu?3200:2300);
     if(e.why==='ok'){
-      pulseCell(e.i);SFX.play('correct');SFX.play('star',.18);
-      // 1) the star flies to the player's box
-      var starP=new Promise(function(r){
-        flyStar(e.i,e.slot,e.pts,function(){
+      pulseCell(e.i);SFX.play('correct');
+      // a star flies from the square to the player's box and adds `pts`
+      var fly=function(pts,label){
+        return new Promise(function(r){
           if(tok!==animTok){r();return}
-          SFX.play('collect');
-          countUp(e.slot,e.pts);addLine(e,n,true);pulseBox(e.slot);r();
+          SFX.play('star',.18);
+          flyStar(e.i,e.slot,pts,function(){
+            if(tok===animTok){SFX.play('collect');countUp(e.slot,pts);pulseBox(e.slot)}
+            r();
+          },label);
         });
-      });
-      // 2) the power-up effect (a Mystery Box spins first)
-      var fxP=(e.pu==='mystery'?mysterySpin(eff,tok):Promise.resolve()).then(function(){
-        if(tok!==animTok||!e.pu||eff==='steal')return;
-        powerPop(e.i,eff);SFX.play('power');
-        if(eff==='chance')pulseBox(e.slot);
-      });
-      // 3) stolen stars only move once the star has landed
-      Promise.all([starP,fxP]).then(function(){return eff==='steal'?stealFx(e,tok):null}).then(end,end);
+      };
+      var line=function(){if(tok===animTok)addLine(e,n,true)};
+      var run;
+      if(box){
+        // the Mystery Box plays first; Double Stars then pays out as two stars so you can see it
+        var twice=eff==='stars2',base=twice?e.pts/2:e.pts;
+        run=mysterySpin(eff,e.slot,tok)
+          .then(function(){return fly(base)})
+          .then(function(){return twice?fly(base,'×2  +'+base):null})
+          .then(function(){line();if(eff==='chance'&&tok===animTok)pulseBox(e.slot)});
+      }else{
+        if(e.pu&&eff!=='steal'){powerPop(e.i,eff);SFX.play('power')}
+        run=fly(e.pts).then(line);
+      }
+      // stolen stars only move once the star has landed
+      run.then(function(){return eff==='steal'?stealFx(e,tok):null}).then(end,end);
     }else{
       addLine(e,n,true);
       if(e.saved)pulseBox(e.slot);
@@ -975,8 +1042,9 @@ function renderGame(){
     $('pn'+p).textContent=S.names[p]+(p===you?' (you)':'');
     paintScore(p);
     $('box'+p).classList.toggle('a',S.phase==='playing'&&S.turn===p);
-    $('badge'+p).classList.toggle('hidden',!(S.shield&&S.shield[p]));
+    $('badge'+p).classList.toggle('hidden',!(S.shield&&S.shield[p])||(S.phase==='mystery'&&S.last&&S.last.got==='chance'&&S.last.slot===p));
   }
+  var paused=S.phase==='mystery';
   var grace=S.phase==='grace'||S.phase==='intro',drawing=S.phase==='draw',pre=grace||drawing;
   $('graceBar').classList.toggle('hidden',!grace);
   var rows=[];
@@ -987,8 +1055,8 @@ function renderGame(){
   var lh=rows.join('');
   if($('legend')._h!==lh){$('legend')._h=lh;$('legend').innerHTML=lh}
   $('legend').classList.toggle('hidden',!rows.length);
-  $('turnTxt').textContent=grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
-  $('turnTxt').style.color=pre?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
+  $('turnTxt').textContent=paused?'Game paused':grace?'Get ready: write your notes':drawing?'Choosing who goes first…':mine?'Your turn':S.names[S.turn]+'’s turn';
+  $('turnTxt').style.color=pre||paused?'var(--ink)':(S.turn?'var(--p2)':'var(--p1)');
   $('fill').style.background=pre?'#f0a500':(S.turn?'var(--p2)':'var(--p1)');
   var empty=0;for(i=0;i<81;i++)if(!S.board[i])empty++;
   $('left').textContent=empty+' left';
@@ -997,7 +1065,7 @@ function renderGame(){
   var nb=$('notesBtn');
   nb.classList.toggle('on',act);nb.setAttribute('aria-pressed',act);
   nb.textContent='✏️ Notes: '+(act?'on':'off');
-  nb.disabled=(S.phase==='playing'&&!mine)||pre; // while waiting, numbers are always notes
+  nb.disabled=(S.phase==='playing'&&!mine)||pre||paused; // while waiting, numbers are always notes
   nb.title=nb.disabled?(pre?'Numbers can’t be entered until the game starts':'While your opponent plays, numbers you enter are saved as notes'):'';
   padBtns.forEach(function(b,k){
     var done=cnt[k+1]>=9; // all nine of this number are on the board
@@ -1018,6 +1086,10 @@ function renderGame(){
     }
     if(pre)t='Grace period: write notes in any empty cell. Numbers can’t be entered until the game starts.';
     else t+=mine?'Pick an empty cell, then enter a number.':'Waiting for '+S.names[S.turn]+'… you can write notes meanwhile.';
+  }
+  if(paused){ // the clock stands still
+    t='Mystery Box! The game continues in a moment.';
+    $('fill').style.width='100%';$('fill').style.background='#9b5de5';$('secs').textContent='';
   }
   $('msg').textContent=t;
   tick();

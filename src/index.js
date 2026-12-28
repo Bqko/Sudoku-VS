@@ -8,6 +8,8 @@ const GIVENS = 30;    // number of pre-filled cells (medium)
 const INTRO_MS = 5000;  // the "grace period started" message; the grace timer starts after it
 const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
+// The game pauses while a Mystery Box opens. Longer for prizes that move stars afterwards.
+const MYSTERY_MS = { stars2: 9400, steal: 8800, chance: 7400, double: 7400 };
 // Bonus squares are on the board for both players (same squares for everyone). Whoever answers one
 // correctly gets the effect. How many are on the board depends on the empty squares left (bonusTarget).
 // Every bonus has its own timer: `every` = how many turns it stays before it jumps to a new square (and a
@@ -71,6 +73,7 @@ export class Room extends DurableObject {
     this.rematch = [false, false];
     this.round = 0;
     this.timer = null;
+    this.mysteryMs = 0;          // length of the current Mystery Box pause
     this.misses = [0, 0];        // consecutive timeouts per player
     this.bot = null;             // { level } when the opponent is the computer
     this.botTimers = [];
@@ -108,7 +111,7 @@ export class Room extends DurableObject {
         this.move(slot, m.i, m.n);
         break;
       case "resign":
-        if (this.phase === "playing" || this.phase === "grace" || this.phase === "intro") this.finish(slot, "resigned");
+        if (this.phase === "playing" || this.phase === "grace" || this.phase === "intro" || this.phase === "mystery") this.finish(slot, "resigned");
         break;
       case "rematch":
         if (this.phase === "over") {
@@ -154,8 +157,8 @@ export class Room extends DurableObject {
     const ready = (p) => p && (p.ws || p.bot);
     if (this.phase === "waiting" && ready(this.players[0]) && ready(this.players[1])) this.startGame();
     else if (this.phase === "playing" && !this.timer) this.beginTurn(); // resume a paused game
-    else if ((this.phase === "intro" || this.phase === "grace" || this.phase === "draw") && !this.timer) {
-      this.startPhase(this.phase, { intro: INTRO_MS, grace: PREP_MS, draw: DRAW_MS }[this.phase]); // resume a paused start
+    else if ((this.phase === "intro" || this.phase === "grace" || this.phase === "draw" || this.phase === "mystery") && !this.timer) {
+      this.startPhase(this.phase, { intro: INTRO_MS, grace: PREP_MS, draw: DRAW_MS, mystery: this.mysteryMs }[this.phase]); // resume a paused countdown
     }
     else this.broadcast();
   }
@@ -259,7 +262,8 @@ export class Room extends DurableObject {
     this.syncPu();
   }
 
-  // intro -> grace -> draw -> playing. Each phase has its own countdown.
+  // intro -> grace -> draw -> playing, plus "mystery" (a pause between two turns).
+  // Each phase has its own countdown.
   startPhase(phase, ms) {
     clearTimeout(this.timer);
     this.timer = null;
@@ -386,6 +390,11 @@ export class Room extends DurableObject {
     if (effect !== "double") g.turn = 1 - slot;
     this.turnDone();   // the other bonuses count down (the collected one is already gone)
     this.fixBonuses(); // a new one appears right away, unless fewer squares are left
+    if (kind === "mystery") {
+      // Stop the game: no turn clock and no moves until the box has finished opening.
+      this.mysteryMs = MYSTERY_MS[effect];
+      return this.startPhase("mystery", this.mysteryMs);
+    }
     this.beginTurn();
   }
 
@@ -435,7 +444,7 @@ export class Room extends DurableObject {
           turn: this.phase === "grace" || this.phase === "intro" ? -1 : g.turn, // hidden until the draw
           last: g.last,
           log: g.log,
-          remaining: ["playing", "intro", "grace", "draw"].includes(this.phase) ? Math.max(0, g.deadline - Date.now()) : 0,
+          remaining: ["playing", "intro", "grace", "draw", "mystery"].includes(this.phase) ? Math.max(0, g.deadline - Date.now()) : 0,
         });
       }
       this.sendTo(s, msg);
