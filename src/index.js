@@ -8,6 +8,7 @@ const GIVENS = 30;    // number of pre-filled cells (medium)
 const INTRO_MS = 5000;  // the "grace period started" message; the grace timer starts after it
 const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
+const COMBO_MS = 3000;  // a right answer faster than this builds a combo (visual only, no extra stars)
 // The game pauses while a Mystery Box opens. Longer for prizes that move stars afterwards.
 const MYSTERY_MS = { stars2: 9400, steal: 8800, chance: 7400, double: 7400 };
 // Bonus squares are on the board for both players (same squares for everyone). Whoever answers one
@@ -187,6 +188,7 @@ export class Room extends DurableObject {
       pu: puz.map(() => 0), // square -> bonus kind (derived from `bonus`, used by the bot and the client)
       bonus: [],            // [{ cell, type, left }] every bonus on the board with its own countdown
       shield: [false, false], // Second Chance charges
+      combo: [0, 0],          // fast right answers in a row, per player
       board: puz.slice(),
       given: puz.map((v) => v > 0),
       owner: puz.map(() => -1),
@@ -328,6 +330,7 @@ export class Room extends DurableObject {
   // A wrong number or a timeout: 0 points, and it is the other player's turn.
   pass(slot, why, cell) {
     const g = this.game;
+    g.combo[slot] = 0;
     g.last = { slot, pts: 0, why, i: -1 };
     if (cell !== undefined) g.last.cell = cell; // the square that was guessed wrong (the number is never sent)
     g.log.push(g.last);
@@ -353,6 +356,7 @@ export class Room extends DurableObject {
       if (g.shield[slot]) {
         // Second Chance: the wrong answer is forgiven, the player keeps the turn (with a fresh timer).
         g.shield[slot] = false;
+        g.combo[slot] = 0;
         g.last = { slot, pts: 0, why: "wrong", i: -1, saved: true, cell: i };
         g.log.push(g.last);
         this.misses[slot] = 0;
@@ -370,6 +374,9 @@ export class Room extends DurableObject {
     g.owner[i] = slot;
     g.scores[slot] += pts;
     g.last = { slot, pts, why: "ok", i };
+    // Each player has their own streak; the opponent's turns do not break it.
+    g.combo[slot] = TURN_MS - rem < COMBO_MS ? g.combo[slot] + 1 : 0;
+    if (g.combo[slot] >= 2) g.last.combo = g.combo[slot];
     if (kind) {
       g.last.pu = kind;
       if (effect !== kind) g.last.got = effect; // what the Mystery Box gave

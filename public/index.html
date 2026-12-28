@@ -10,7 +10,7 @@
 :root{--bw:520px;--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--same:#bfe3b4;--given:#1d1d1f}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#222226;--ink:#eeeeea;--mut:#9a98a0;--line:#44444c;--thick:#eeeeea;--p1:#ff8c5a;--p2:#5aa9ff;--sel:#5c4a14;--peer:#2b2b31;--same:#2f5a3a;--given:#eeeeea;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:#2c3b34;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+body{margin:0;overflow-x:clip;background:#2c3b34;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 /* the forest lives on its own GPU layer, so scrolling and blurring never repaint it */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("images/background.png") center/cover no-repeat;image-rendering:pixelated;transform:translateZ(0);will-change:transform;pointer-events:none}
 main{width:100%;max-width:1080px;padding:16px}
@@ -185,6 +185,13 @@ html.mblur body::before{filter:blur(5px);transform:scale(1.05)}
 @keyframes myshake{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
 @keyframes myspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#mys,#mys .mychest,#mys .mysrays{animation:none!important}}
+
+/* combos */
+.combopop{position:fixed;z-index:75;pointer-events:none;font-family:"Press Start 2P",monospace;color:#ffe45c;white-space:nowrap;text-align:center;line-height:1.3;text-shadow:3px 0 #1d1d1f,-3px 0 #1d1d1f,0 3px #1d1d1f,0 -3px #1d1d1f,3px 3px #1d1d1f,-3px -3px #1d1d1f,3px -3px #1d1d1f,-3px 3px #1d1d1f,0 7px #1d1d1f}
+.combopop small{display:block;margin-top:6px;font-size:max(10px,.34em);color:#fff}
+.combopop.hot{color:#ff922b}.combopop.max{color:#ff5c8a}
+.comboflash{position:fixed;inset:0;z-index:64;pointer-events:none;opacity:0;background:#fff6a8}
+.confbit{position:fixed;z-index:72;pointer-events:none;width:8px;height:12px;border:1px solid #1d1d1f}
 
 /* wrong answer / time's up banner */
 #fail{position:fixed;left:0;right:0;top:13%;z-index:68;display:flex;justify-content:center;padding:0 16px;pointer-events:none}
@@ -365,6 +372,9 @@ html.blurred body::before{filter:blur(5px);transform:scale(1.05)}
       <li>If you miss 3 turns in a row because you stopped playing, you lose the match.</li>
     </ul>
 
+    <h3>COMBOS</h3>
+    <p>Answer correctly in <b>under 3 seconds</b> on your turns in a row to build a combo: 2x, 3x, 4x and beyond. A slower answer, a wrong one or running out of time resets it. Combos are just for show and give no extra stars.</p>
+
     <h3>BEFORE THE GAME STARTS</h3>
     <p>There is a <b>40-second grace period</b>. You can write notes, but you can't enter numbers yet. The timer starts right after the "Grace period started" message. Then a slot machine picks who goes first.</p>
 
@@ -499,6 +509,8 @@ var SFX=(function(){
     horn:function(t){tone('sawtooth',320,520,t,.28,.14);tone('square',640,1040,t,.28,.05);tone('sawtooth',420,420,t+.3,.35,.13)},
     // short soft "tick" for every button
     click:function(t){tone('square',950,520,t,.05,.12)},
+    // combo: a rising run that gets higher and longer with the streak
+    combo:function(t,c){var n=Math.min(c+1,8),b=440*Math.pow(1.12,Math.min(c,9)-2);for(var k=0;k<n;k++)tone('square',b*Math.pow(1.19,k),b*Math.pow(1.19,k),t+k*.05,.11,.1);if(c>=5){noise(t,.3,.45,1200);tone('sawtooth',160,1500,t,.45,.14)}},
     // bright two-note ding: a correct number was placed
     correct:function(t){tone('triangle',659,659,t,.12,.32);tone('triangle',988,988,t+.1,.26,.32)},
     // rising sparkle: the star pops out of the square
@@ -719,7 +731,7 @@ $('clearN').addEventListener('click',clearNotes);
 /* ----- star log + animations ----- */
 function resetAnim(){
   stopVictory();vicGid=null;
-  stopDraw();drawGid=null;stopIntro();graceGid=null;closeMystery();$('fail').classList.add('hidden');
+  stopDraw();drawGid=null;stopIntro();graceGid=null;closeMystery();[].forEach.call(document.querySelectorAll('.comboel'),function(el){el.remove()});$('fail').classList.add('hidden');
   animTok++;logGid=null;logSeen=0;holdEnd=false;shown=[0,0];chain=Promise.resolve();lastBoard=null;lastGid=null;
   for(var p=0;p<2;p++){var u=$('log'+p);if(u)u.innerHTML='';var t=$('ps'+p);if(t)t.textContent='0'}
 }
@@ -887,6 +899,79 @@ function stealFx(e,tok){
   });
 }
 
+/* ----- combos: several right answers in a row, each under 3 seconds (looks only, no extra stars) ----- */
+function comboEl(cls){
+  var el=document.createElement('div');el.className=cls+' comboel';
+  document.body.appendChild(el);return el;
+}
+// random jolts that get weaker until the element is still again
+function shake(el,power,ms){
+  if(!canAnim||!el)return;
+  var k=[{transform:'translate(0,0) rotate(0deg)'}],n=Math.round(ms/45);
+  for(var i=1;i<n;i++){
+    var p=power*(1-i/n),s=i%2?1:-1;
+    k.push({transform:'translate('+(s*p).toFixed(1)+'px,'+((Math.random()-.5)*p).toFixed(1)+'px) rotate('+(s*p*.08).toFixed(2)+'deg)'});
+  }
+  k.push({transform:'translate(0,0) rotate(0deg)'});
+  el.animate(k,{duration:ms});
+}
+function flash(times,strength){
+  var el=comboEl('comboflash'),k=[{opacity:0}];
+  for(var i=0;i<times;i++)k.push({opacity:strength},{opacity:0});
+  el.animate(k,{duration:380*times}).onfinish=function(){el.remove()};
+}
+function burst(x,y,n,power){
+  for(var i=0;i<n;i++){(function(){
+    var el=comboEl('confbit'),a=Math.random()*Math.PI*2,r=(60+Math.random()*180)*power;
+    var dx=Math.cos(a)*r,dy=Math.sin(a)*r-60*power,spin=(Math.random()-.5)*900;
+    el.style.left=x+'px';el.style.top=y+'px';
+    el.style.background=CONF_COLORS[Math.floor(Math.random()*CONF_COLORS.length)];
+    el.animate([
+      {transform:'translate(0,0) rotate(0deg)',opacity:1,offset:0,easing:'cubic-bezier(.15,.8,.4,1)'},
+      {transform:'translate('+dx+'px,'+dy+'px) rotate('+spin*.6+'deg)',opacity:1,offset:.5,easing:'ease-in'},
+      {transform:'translate('+dx*1.1+'px,'+(dy+220)+'px) rotate('+spin+'deg)',opacity:0,offset:1}
+    ],{duration:1100+Math.random()*700}).onfinish=function(){el.remove()};
+  })()}
+}
+// 2x: the number pops up. 3x: + shake and flash. 4x: + confetti. 5x and up: all of it, much bigger.
+function comboFx(i,combo){
+  var cell=boardEl.children[i];
+  if(!cell||combo<2)return;
+  var a=cell.getBoundingClientRect(),x=a.left+a.width/2,y=a.top+a.height/2;
+  var max=combo>=5,extra=Math.min(combo,10)-5; // keeps growing a little until 10x
+  var size=max?58+extra*4:[30,38,46][combo-2];
+  var el=comboEl('combopop'+(max?' max':combo>=3?' hot':''));
+  el.textContent=combo+'x';
+  var sm=document.createElement('small');sm.textContent=max?'UNSTOPPABLE!':'COMBO!';el.appendChild(sm);
+  el.style.fontSize=size+'px';
+  // above the square, but never off the screen
+  var w=el.offsetWidth/2+12,h=el.offsetHeight;
+  el.style.left=Math.max(w,Math.min(innerWidth-w,x))+'px';
+  el.style.top=Math.max(h/2+12,y-a.height/2-h/2-30)+'px';
+  el.style.transform='translate(-50%,-50%)';
+  SFX.play('combo',0,combo);
+  if(!canAnim){setTimeout(function(){el.remove()},1500);return} // reduced motion: just the number
+  function tf(sc,r,up){return 'translate(-50%,-50%) translateY('+(-up)+'px) scale('+sc+') rotate('+r+'deg)'}
+  var tilt=max?14:6;
+  el.animate([
+    {transform:tf(.2,-tilt,0),opacity:0,offset:0},
+    {transform:tf(max?1.7:1.3,tilt,8),opacity:1,offset:.15},
+    {transform:tf(1,-tilt/2,12),opacity:1,offset:.3},
+    {transform:tf(max?1.25:1,tilt/2,16),opacity:1,offset:.5},
+    {transform:tf(1,0,20),opacity:1,offset:.75},
+    {transform:tf(.9,0,44),opacity:0,offset:1}
+  ],{duration:max?1900:1400,easing:'ease-out',fill:'forwards'}).onfinish=function(){el.remove()};
+  if(combo>=3){
+    shake(document.querySelector('main'),max?22+extra*2:combo===4?11:8,max?800:450);
+    flash(max?2:1,max?.75:.5);
+  }
+  if(combo>=4)burst(x,y,max?90+extra*8:40,max?1.7:1);
+  if(max){ // a second and third wave from the sides
+    var tok=animTok;
+    [220,440].forEach(function(t,k){setTimeout(function(){if(tok===animTok)burst(innerWidth*(k?.82:.18),innerHeight*.4,45,1.4)},t)});
+  }
+}
+
 // A missed turn (wrong number or time ran out) gets a clear signal: buzzer, banner, shaking board.
 var failTok=0;
 function failFx(e){
@@ -962,12 +1047,16 @@ function enqueue(log,k){
     if(e.why==='ok'){
       pulseCell(e.i);SFX.play('correct');
       // a star flies from the square to the player's box and adds `pts`
+      var combo=e.combo||0;
       var fly=function(pts,label){
         return new Promise(function(r){
           if(tok!==animTok){r();return}
           SFX.play('star',.18);
           flyStar(e.i,e.slot,pts,function(){
-            if(tok===animTok){SFX.play('collect');countUp(e.slot,pts);pulseBox(e.slot)}
+            if(tok===animTok){
+              SFX.play('collect');countUp(e.slot,pts);pulseBox(e.slot);
+              if(combo>=2)shake($('box'+e.slot),Math.min(8+combo*3,30),Math.min(300+combo*60,800));
+            }
             r();
           },label);
         });
@@ -978,11 +1067,12 @@ function enqueue(log,k){
         // the Mystery Box plays first; Double Stars then pays out as two stars so you can see it
         var twice=eff==='stars2',base=twice?e.pts/2:e.pts;
         run=mysterySpin(eff,e.slot,tok)
-          .then(function(){return fly(base)})
+          .then(function(){if(tok===animTok)comboFx(e.i,combo);return fly(base)})
           .then(function(){return twice?fly(base,'×2  +'+base):null})
           .then(function(){line();if(eff==='chance'&&tok===animTok)pulseBox(e.slot)});
       }else{
         if(e.pu&&eff!=='steal'){powerPop(e.i,eff);SFX.play('power')}
+        comboFx(e.i,combo);
         run=fly(e.pts).then(line);
       }
       // stolen stars only move once the star has landed
