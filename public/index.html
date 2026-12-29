@@ -5,12 +5,12 @@
 <title>Sudoku Duel</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Pixelify+Sans:wght@400..700&display=swap" rel="stylesheet">
 <style>
 :root{--bw:520px;--bg:#f6f5f1;--card:#fff;--ink:#1d1d1f;--mut:#74726c;--line:#c9c6bd;--thick:#1d1d1f;--p1:#d9480f;--p2:#1971c2;--sel:#ffe8a3;--peer:#f1efe8;--same:#bfe3b4;--given:#1d1d1f}
 @media (prefers-color-scheme:dark){:root{--bg:#17171a;--card:#222226;--ink:#eeeeea;--mut:#9a98a0;--line:#44444c;--thick:#eeeeea;--p1:#ff8c5a;--p2:#5aa9ff;--sel:#5c4a14;--peer:#2b2b31;--same:#2f5a3a;--given:#eeeeea;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;overflow-x:clip;background:#2c3b34;image-rendering:pixelated;color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+body{margin:0;overflow-x:clip;background:#2c3b34;image-rendering:pixelated;color:var(--ink);font-family:"Pixelify Sans","Press Start 2P",monospace;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
 /* the forest lives on its own GPU layer, so scrolling and blurring never repaint it */
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:url("images/background.png") center/cover no-repeat;image-rendering:pixelated;transform:translateZ(0);will-change:transform;pointer-events:none}
 main{width:100%;max-width:1080px;padding:16px}
@@ -116,6 +116,8 @@ button{font:inherit;cursor:pointer}
 .vbox{position:relative;width:min(300px,86%);margin:0 auto;border:5px solid #1d1d1f;border-radius:12px;overflow:hidden;background:linear-gradient(#3b2a8c,#c2255c);box-shadow:0 7px 0 #1d1d1f}
 .vbox canvas{display:block;width:176px;height:240px;margin:14px auto 0;image-rendering:pixelated}
 .vfloor{height:24px;margin-top:-2px;border-top:4px solid #1d1d1f;background:repeating-linear-gradient(90deg,#3d2b8f 0 20px,#2f2170 20px 40px)}
+.vbox.lost{background:linear-gradient(#1f2a44,#56657f)}
+.vbox.lost .vfloor{background:repeating-linear-gradient(90deg,#2b3550 0 20px,#222b42 20px 40px)}
 #confetti{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}
 
 /* how to play */
@@ -295,6 +297,17 @@ body.big{--bw:720px}
 .x16 .cover{width:25%;height:25%}
 #pick.x16{grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr)}
 #pick button.chosen{visibility:visible;background:#fff;border-style:solid}
+/* pixel font everywhere, including controls that do not inherit it by default */
+button,input,select,textarea{font-family:inherit}
+/* numbers use Press Start 2P: 5 and S, 8 and B, 0 and C stay easy to tell apart */
+#board .c,#board .nts,.pad button{font-family:"Press Start 2P",monospace}
+#board.x9 .c{font-size:clamp(12px,2.8vw,20px)}
+#board.x16 .c{font-size:clamp(8px,1.7vw,16px)}
+#board.x9 .nts{font-size:clamp(6px,1.2vw,9px)}
+#board.x16 .nts{font-size:clamp(4px,.65vw,6px)}
+.pad button{font-size:1rem}
+/* numbers still missing from the selected grid: a hint only, every button still works */
+.pad button.can{background:#b2f2bb!important;color:#14532d!important;box-shadow:inset 0 0 0 3px #2f9e44}
 </style>
 </head>
 <body>
@@ -555,6 +568,8 @@ var SFX=(function(){
     click:function(t){tone('square',950,520,t,.05,.12)},
     // combo: a rising run that gets higher and longer with the streak
     combo:function(t,c){var n=Math.min(c+1,8),b=440*Math.pow(1.12,Math.min(c,9)-2);for(var k=0;k<n;k++)tone('square',b*Math.pow(1.19,k),b*Math.pow(1.19,k),t+k*.05,.11,.1);if(c>=5){noise(t,.3,.45,1200);tone('sawtooth',160,1500,t,.45,.14)}},
+    // losing: a slow, falling "wah wah wah"
+    lose:function(t){[392,370,349].forEach(function(f,k){tone('sawtooth',f,f*.97,t+k*.34,.3,.09)});tone('sawtooth',330,247,t+1.02,.8,.1)},
     // bright two-note ding: a correct number was placed
     correct:function(t){tone('triangle',659,659,t,.12,.32);tone('triangle',988,988,t+.1,.26,.32)},
     // rising sparkle: the star pops out of the square
@@ -1223,7 +1238,11 @@ function renderGame(){
   nb.textContent='✏️ Notes: '+(act?'on':'off');
   nb.disabled=(S.phase==='playing'&&!mine)||pre||paused; // while waiting, numbers are always notes
   nb.title=nb.disabled?(pre?'Numbers can’t be entered until the game starts':'While your opponent plays, numbers you enter are saved as notes'):'';
+  // hint: which numbers are still missing from the selected square's grid (rows and columns are not checked)
+  var inBox={},hint=emptySel();
+  if(hint)for(i=0;i<NN;i++)if(S.board[i]&&boxOf(i)===boxOf(sel))inBox[S.board[i]]=true;
   padBtns.forEach(function(b,k){
+    b.classList.toggle('can',hint&&!inBox[k+1]);
     var done=cnt[k+1]>=N; // every copy of this number is on the board
     b.classList.toggle('done',done);
     b.title=done?'Every '+sym(k+1)+' is placed':'';
@@ -1538,14 +1557,50 @@ function startVictory(){
   confRaf=requestAnimationFrame(confettiLoop);
 }
 
+/* ---------- losing screen: the same box, but a rain cloud, tears and a dropped party hat ---------- */
+function drawSad(k){
+  var c=$('vcanvas').getContext('2d');if(!c)return;
+  function r(col,x,y,w,h){c.fillStyle=col;c.fillRect(x,y,w,h)}
+  var K='#111111',skin='#ffcfa3',hair='#6b3e1e',shirt='#3b82f6',tear='#7dd3fc';
+  var sigh=(k%8>=4)?1:0; // head and shoulders sink slowly
+  c.clearRect(0,0,22,30);
+  [3,7,11,15,18].forEach(function(x,j){r('#93c5fd',x,6+(k*2+j*7)%22,1,2)}); // rain, behind the boy
+  // cloud
+  r(K,6,0,6,1);r(K,4,1,14,1);r(K,2,2,18,4);r(K,3,6,16,1);
+  r('#cbd5e1',6,1,6,1);r('#cbd5e1',4,2,14,1);r('#94a3b8',3,3,16,2);r('#64748b',3,5,16,1);
+  // legs and shoes
+  r(K,7,23,8,6);r('#374151',8,23,2,5);r('#374151',12,23,2,5);r('#7c2d12',7,28,3,1);r('#7c2d12',12,28,3,1);
+  // shirt and hanging arms
+  r(K,5,17+sigh,12,7-sigh);r(shirt,6,18+sigh,10,5-sigh);r('#1c4fa1',7,19+sigh,1,4-sigh);r('#1c4fa1',14,19+sigh,1,4-sigh);
+  r(K,3,18+sigh,3,7);r(K,16,18+sigh,3,7);r(shirt,4,19+sigh,1,4);r(shirt,17,19+sigh,1,4);r(skin,4,23+sigh,1,1);r(skin,17,23+sigh,1,1);
+  // head
+  var y=8+sigh;
+  r(K,6,y,10,10);r(skin,7,y+1,8,8);r(hair,7,y+1,8,2);r(hair,7,y+3,1,2);r(hair,14,y+3,1,2);
+  r(hair,9,y+3,1,1);r(hair,8,y+4,1,1);r(hair,12,y+3,1,1);r(hair,13,y+4,1,1); // worried eyebrows
+  r(K,8,y+5,2,1);r(K,12,y+5,2,1);              // closed eyes
+  r(K,10,y+7,2,1);r(K,9,y+8,1,1);r(K,12,y+8,1,1); // frown
+  r(tear,8,y+6+k%4,1,2);r(tear,13,y+6+(k+2)%4,1,2);
+  // the party hat, dropped on the floor
+  r(K,0,26,2,4);r(K,2,27,2,3);r(K,4,28,2,2);r('#f03e3e',1,27,1,2);r('#ffd21f',2,28,1,1);r('#f03e3e',3,28,2,1);r('#ffd21f',0,27,1,1);
+}
+function startDefeat(){
+  if(vicGid===S.gid)return;
+  vicGid=S.gid;vicFrame=0;drawSad(0);
+  SFX.play('lose');
+  if(!canAnim)return; // reduced motion: a still picture
+  vicTimer=setInterval(function(){vicFrame=(vicFrame+1)%8;drawSad(vicFrame)},190);
+}
+
 /* ---------- end screen ---------- */
 function renderEnd(){
   var you=S.you,o=S.over,sc=S.scores;
-  var win=o.winner===you;
-  $('end').classList.toggle('win',win);
-  $('vic').classList.toggle('hidden',!win);
-  $('endWin').classList.toggle('hidden',win);$('endScore').classList.toggle('hidden',win);
-  $('endTitle').textContent=win?'Victory!':(o.why==='solved'?'Puzzle solved!':'Game over');
+  var win=o.winner===you,lose=o.winner>=0&&!win,scene=win||lose;
+  $('end').classList.toggle('win',scene);
+  $('vic').classList.toggle('hidden',!scene);
+  $('vbox').classList.toggle('lost',lose);
+  $('vcanvas').setAttribute('aria-label',lose?'A sad boy crying under a rain cloud':'A boy in a birthday hat dancing');
+  $('endWin').classList.toggle('hidden',scene);$('endScore').classList.toggle('hidden',scene);
+  $('endTitle').textContent=win?'Victory!':lose?'You lose':(o.why==='solved'?'Puzzle solved!':'Game over');
   $('endWin').textContent=o.winner<0?'It’s a draw':(o.winner===you?'You win!':'You lose');
   $('endScore').textContent=S.names[0]+': '+stars(sc[0])+'  ·  '+S.names[1]+': '+stars(sc[1]);
   var t;
@@ -1556,6 +1611,13 @@ function renderEnd(){
   }
   $('endWhy').textContent=t;
   if(win)startVictory();
+  else if(lose){
+    $('vicMe').textContent='YOU';$('vicOppName').textContent=S.names[1-you];
+    $('vicMeN').textContent=sc[you];$('vicOppN').textContent=sc[1-you];
+    $('vic').querySelector('.me').style.color=you?'var(--p2)':'var(--p1)';
+    $('vic').querySelector('.opp').style.color=you?'var(--p1)':'var(--p2)';
+    startDefeat();
+  }
   var rb=$('rematch');
   if(S.rematch[you]){rb.textContent='Waiting for opponent…';rb.disabled=true}
   else if(!S.connected[1-you]){rb.textContent='Opponent left';rb.disabled=true}

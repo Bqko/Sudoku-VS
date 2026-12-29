@@ -404,7 +404,7 @@ export class Room extends DurableObject {
 
   move(slot, i, n) {
     if (this.phase !== "playing" || this.game.turn !== slot) return;
-    if (!Number.isInteger(i) || i < 0 || i > 80) return;
+    if (!Number.isInteger(i) || i < 0 || i >= this.size * this.size) return;
     if (!Number.isInteger(n) || n < 1 || n > this.size) return;
     const g = this.game;
     if (g.board[i]) return;
