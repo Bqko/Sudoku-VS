@@ -4,7 +4,9 @@ import { cands } from "./sudoku.js";
 // and the longer the bot waits the fewer points it earns.
 export const BOTS = {
   easy:   { name: "Easy Bot",   min: 9000, max: 20000 },
-  medium: { name: "Normal Bot", min: 4000, max: 11000 },
+  // slip: chance of typing a wrong number. spot: chance of noticing a "only place left" answer.
+  medium: { name: "Normal Bot", min: 5000, max: 12500, slip: 0.06, spot: 0.75 },
+  hard:   { name: "Hard Bot",   min: 3500, max: 9500,  slip: 0.02, spot: 1 },
 };
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -53,14 +55,14 @@ export function botChoose(level, board, pu, blocked = () => false) {
     return { i, n };
   }
 
-  // Medium: naked singles, then hidden singles, then an educated guess.
+  // Normal and Hard: naked singles, then hidden singles, then an educated guess.
   let i, n;
   if (singles.length) {
     // a sure answer on a power-up square is worth taking first
     const prize = pu ? singles.filter((j) => pu[j]) : [];
     i = pick(prize.length ? prize : singles); n = cand[i][0];
   } else {
-    const h = hiddenSingle(board, cand, blocked);
+    const h = Math.random() < BOTS[level].spot ? hiddenSingle(board, cand, blocked) : null;
     if (h) { i = h.i; n = h.n; }
     else {
       const fewest = Math.min(...open.map((j) => cand[j].length));
@@ -68,6 +70,6 @@ export function botChoose(level, board, pu, blocked = () => false) {
       n = cand[i].length ? pick(cand[i]) : 1;
     }
   }
-  if (Math.random() < 0.03) n = otherDigit(n, Math.sqrt(board.length));
+  if (Math.random() < BOTS[level].slip) n = otherDigit(n, Math.sqrt(board.length));
   return { i, n };
 }

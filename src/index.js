@@ -73,6 +73,24 @@ function cleanName(n) {
 
 // One Room = one match between two players. The server is the referee:
 // it holds the solution, the timer and the scores.
+// End-of-game awards. The higher value wins (for speed, the lower one); a tie gives it to both.
+const AWARDS = [
+  { key: "stolen",  name: "Thief Master",    text: (v) => `${v} stars stolen` },
+  { key: "fast",    name: "Lightning Hands", text: (v) => `fastest answer: ${(v / 1000).toFixed(1)}s`, low: true },
+  { key: "combo",   name: "Combo King",      text: (v) => `${v}x combo`, min: 2 },
+  { key: "right",   name: "Sharp Mind",      text: (v) => `${v} correct answer${v === 1 ? "" : "s"}` },
+  { key: "bonus",   name: "Bonus Hunter",    text: (v) => `${v} bonus${v === 1 ? "" : "es"} collected` },
+  { key: "missed",  name: "Oops Champion",   text: (v) => `${v} wrong or missed turn${v === 1 ? "" : "s"}` },
+];
+function awards(stats) {
+  return AWARDS.flatMap(({ key, name, text, low, min = 1 }) => {
+    const v = stats.map((s) => s[key]);
+    const best = low ? Math.min(...v) : Math.max(...v);
+    if (low ? best === Infinity : best < min) return []; // nobody did it
+    return [{ name, text: text(best), who: [0, 1].filter((p) => v[p] === best) }];
+  });
+}
+
 export class Room extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -117,6 +135,14 @@ export class Room extends DurableObject {
         if (this.phase === "playing" && this.game.turn === slot && Number.isInteger(m.i) && m.i >= -1 && m.i < this.size * this.size) {
           this.sendTo(1 - slot, { t: "sel", i: m.i });
         }
+        break;
+      }
+      case "react": {
+        // quick reactions: 4 pictures, at most one every 2 seconds per player
+        const p = this.players[slot];
+        if (![0, 1, 2, 3].includes(m.e) || !p || Date.now() - (p.reacted || 0) < 2000) break;
+        p.reacted = Date.now();
+        for (let s = 0; s < 2; s++) this.sendTo(s, { t: "react", slot, e: m.e });
         break;
       }
       case "move":
@@ -207,6 +233,7 @@ export class Room extends DurableObject {
       pu: puz.map(() => 0), // square -> bonus kind (derived from `bonus`, used by the bot and the client)
       bonus: [],            // [{ cell, type, left }] every bonus on the board with its own countdown
       shield: [false, false], // Second Chance charges
+      stats: [0, 1].map(() => ({ fast: Infinity, combo: 0, stolen: 0, right: 0, missed: 0, bonus: 0 })), // for the awards
       combo: [0, 0],          // fast right answers in a row, per player
       cloud: null,            // { box, by, id }: a covered 3x3 box; `by` can still use it
       cloudPick: null,        // { by, boxes } while a player is choosing
@@ -387,6 +414,7 @@ export class Room extends DurableObject {
   pass(slot, why, cell) {
     const g = this.game;
     g.combo[slot] = 0;
+    g.stats[slot].missed++;
     g.last = { slot, pts: 0, why, i: -1 };
     if (cell !== undefined) g.last.cell = cell; // the square that was guessed wrong (the number is never sent)
     g.log.push(g.last);
@@ -415,6 +443,7 @@ export class Room extends DurableObject {
         // Second Chance: the wrong answer is forgiven, the player keeps the turn (with a fresh timer).
         g.shield[slot] = false;
         g.combo[slot] = 0;
+        g.stats[slot].missed++;
         g.last = { slot, pts: 0, why: "wrong", i: -1, saved: true, cell: i };
         g.log.push(g.last);
         this.misses[slot] = 0;
@@ -435,6 +464,11 @@ export class Room extends DurableObject {
     // Each player has their own streak; the opponent's turns do not break it.
     g.combo[slot] = TURN_MS - rem < COMBO_MS ? g.combo[slot] + 1 : 0;
     if (g.combo[slot] >= 2) g.last.combo = g.combo[slot];
+    const st = g.stats[slot];
+    st.right++;
+    st.fast = Math.min(st.fast, TURN_MS - rem);
+    st.combo = Math.max(st.combo, g.combo[slot]);
+    if (kind) st.bonus++;
     if (kind) {
       g.last.pu = kind;
       if (effect !== kind) g.last.got = effect; // what the Mystery Box gave
@@ -445,6 +479,7 @@ export class Room extends DurableObject {
       g.scores[1 - slot] -= take;
       g.scores[slot] += take;
       g.last.steal = take;
+      g.stats[slot].stolen += take;
     }
     if (effect === "chance") g.shield[slot] = true;
     g.log.push(g.last);
@@ -472,6 +507,7 @@ export class Room extends DurableObject {
   }
 
   finish(failer, why) {
+    // (awards are worked out below, from what happened during the game)
     clearTimeout(this.timer);
     this.timer = null;
     this.clearBot();
@@ -479,6 +515,7 @@ export class Room extends DurableObject {
     let winner;
     if (why === "resigned" || why === "afk") winner = 1 - failer;
     else winner = s[0] > s[1] ? 0 : s[1] > s[0] ? 1 : -1;
+    this.game.awards = awards(this.game.stats);
     this.phase = "over";
     this.over = { failer, why, winner };
     this.rematch = [false, false];
@@ -516,6 +553,7 @@ export class Room extends DurableObject {
           scores: g.scores,
           turn: this.phase === "grace" || this.phase === "intro" ? -1 : g.turn, // hidden until the draw
           last: g.last,
+          awards: g.awards,
           cloud: g.cloud,
           cloudPick: g.cloudPick,
           size: this.size,
