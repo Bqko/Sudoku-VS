@@ -1,15 +1,17 @@
+import { verifyGoogle } from "./auth.js";
 import { DurableObject } from "cloudflare:workers";
 import { makePuzzle } from "./sudoku.js";
 import { BOTS, botChoose } from "./bot.js";
 
-const TURN_MS = 30000;
+const TURN_MS = 45000;
 const GRACE_MS = 300; // small allowance for network delay
 const GIVENS = 30;    // number of pre-filled cells (medium)
 const INTRO_MS = 5000;  // the "grace period started" message; the grace timer starts after it
 const PREP_MS = 40000;  // grace period before the game: notes only, no numbers
 const DRAW_MS = 7500;   // slot-machine draw that picks who starts
 const CLOUD_PICK_MS = 5000; // time to choose the 3x3 box to cover, then the game chooses
-const CLOUD_LEAD = { square: 1800, mystery: 7200 }; // animations play out before the 5 seconds start
+const CLOUD_LEAD = { square: 2700, mystery: 7200 };
+const COMBO_SHOW_MS = 1200; // extra wait when a combo plays before the star // animations play out before the 5 seconds start
 const boxOf = (i, N) => { const B = Math.sqrt(N); return Math.floor(i / (N * B)) * B + Math.floor((i % N) / B); };
 // 16x16 "Super Sudoku": 60 empty squares (so a game stays short), cover 2 boxes with clouds, 10 s to choose.
 const SUPER = { givens: 196, clouds: 2, pickMs: 10000 };
@@ -56,6 +58,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const m = url.pathname.match(/^\/ws\/([A-Za-z0-9]{4,12})$/);
+    if (url.pathname === "/config") {
+      return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID || "" });
+    }
     if (m) {
       if (request.headers.get("Upgrade") !== "websocket") {
         return new Response("Expected a WebSocket connection", { status: 426 });
@@ -120,11 +125,17 @@ export class Room extends DurableObject {
   }
 
   onMessage(ws, data) {
-    if (typeof data !== "string" || data.length > 300) return;
+    if (typeof data !== "string" || data.length > 4000) return; // a Google token is about 1,200 characters
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (!m || m.t === "ping") return;
-    if (m.t === "hello") return this.hello(ws, m);
+    if (m.t === "hello") {
+      const clientId = this.env && this.env.GOOGLE_CLIENT_ID;
+      if (!m.google || !clientId) return this.hello(ws, m, null);
+      return verifyGoogle(m.google, clientId).then((user) => {
+        if (!(ws.readyState > 1)) this.hello(ws, m, user); // skip if they left while we checked
+      });
+    }
 
     const slot = this.slotOf.get(ws);
     if (slot === undefined) return;
@@ -168,10 +179,11 @@ export class Room extends DurableObject {
     }
   }
 
-  hello(ws, m) {
+  hello(ws, m, user) {
     const token = String(m.token || "").slice(0, 64);
     if (!token) return;
-    const name = cleanName(m.name);
+    // a verified Google name wins over whatever the browser says
+    const name = cleanName(user ? user.name : m.name);
 
     let slot = this.players.findIndex((p) => p && p.token === token);
     if (slot >= 0) {
@@ -183,6 +195,7 @@ export class Room extends DurableObject {
       }
       p.ws = ws;
       if (name) p.name = name;
+      if (user) p.sub = user.sub;
       this.misses[slot] = 0;
     } else {
       slot = this.players.findIndex((p) => !p);
@@ -190,7 +203,8 @@ export class Room extends DurableObject {
         try { ws.send(JSON.stringify({ t: "full" })); ws.close(1000, "full"); } catch {}
         return;
       }
-      this.players[slot] = { token, name: name || `Player ${slot + 1}`, ws };
+      // `sub` identifies a signed-in player (for a leaderboard later); guests have none
+      this.players[slot] = { token, name: name || `Guest${1000 + Math.floor(Math.random() * 9000)}`, ws, sub: user ? user.sub : null };
       if (slot === 0 && this.phase === "waiting") this.size = m.size === 16 ? 16 : 9;
       // A brand-new room can be created as a game against the computer.
       if (slot === 0 && !this.players[1] && this.phase === "waiting" && BOTS[m.bot]) {
@@ -453,7 +467,8 @@ export class Room extends DurableObject {
     }
 
     const rem = Math.max(0, g.deadline - Date.now());
-    let pts = Math.round(10 + (90 * rem) / TURN_MS);
+    // 90 stars if you answer within the first second, then 2 fewer for every full second that passes
+    let pts = Math.min(90, Math.max(2, 2 * Math.ceil(rem / 1000)));
     const kind = g.pu[i] || null;                          // the power-up on this square, if any
     const effect = kind === "mystery" ? (TEST.mysteryPrize || roll(MYSTERY_ODDS)) : kind; // what it actually does
     if (effect === "stars2") pts *= 2;
@@ -493,14 +508,15 @@ export class Room extends DurableObject {
     g.cloud = null;    // clouds last one turn
     if (effect === "cloud") {
       const boxes = this.cloudBoxes();
-      if (boxes.length) return this.startCloudPick(slot, boxes, kind === "mystery" ? CLOUD_LEAD.mystery : CLOUD_LEAD.square);
+      if (boxes.length) return this.startCloudPick(slot, boxes,
+        (kind === "mystery" ? CLOUD_LEAD.mystery : CLOUD_LEAD.square) + (g.last.combo ? COMBO_SHOW_MS : 0));
       g.last.noroom = true;
       this.mysteryMs = MYSTERY_MS.double;
       if (kind === "mystery") return this.startPhase("mystery", this.mysteryMs);
     }
     if (kind === "mystery") {
       // Stop the game: no turn clock and no moves until the box has finished opening.
-      this.mysteryMs = MYSTERY_MS[effect];
+      this.mysteryMs = MYSTERY_MS[effect] + (g.last.combo ? COMBO_SHOW_MS : 0);
       return this.startPhase("mystery", this.mysteryMs);
     }
     this.beginTurn();
