@@ -1,4 +1,5 @@
 import { verifyGoogle } from "./auth.js";
+export { Ladder } from "./ladder.js";
 import { DurableObject } from "cloudflare:workers";
 import { makePuzzle } from "./sudoku.js";
 import { BOTS, botChoose } from "./bot.js";
@@ -58,6 +59,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const m = url.pathname.match(/^\/ws\/([A-Za-z0-9]{4,12})$/);
+    if (url.pathname === "/ranked") {
+      if (request.headers.get("Upgrade") !== "websocket") return new Response("Expected a WebSocket connection", { status: 426 });
+      return env.LADDER.get(env.LADDER.idFromName("global")).fetch(request);
+    }
+    if (url.pathname === "/leaderboard") {
+      return env.LADDER.get(env.LADDER.idFromName("global")).fetch(request);
+    }
     if (url.pathname === "/config") {
       return Response.json({ googleClientId: env.GOOGLE_CLIENT_ID || "" });
     }
@@ -110,11 +118,21 @@ export class Room extends DurableObject {
     this.mysteryMs = 0;          // length of the current Mystery Box pause
     this.misses = [0, 0];        // consecutive timeouts per player
     this.bot = null;             // { level } when the opponent is the computer
+    this.ranked = null;          // { id, players: [{ sub, elo }], result } for a ranked match
     this.size = 9;               // 9, or 16 for Super Sudoku (chosen by whoever creates the room)
     this.botTimers = [];
+    this.wantRanked = false;     // the host of a friend room asked for a ranked battle
+    this.invited = new Set();    // friends looking at a ranked invite, not seated yet
+    this.accepted = null;        // a friend who accepted while the host was away
   }
 
   async fetch(request) {
+    // Sent by the Ladder only (the public route is /ws/...): reserve this room for two ranked players.
+    if (new URL(request.url).pathname === "/setup") {
+      this.ranked = await request.json();
+      setTimeout(() => this.cancelIfEmpty(), 30000);
+      return new Response("ok");
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();
@@ -169,14 +187,86 @@ export class Room extends DurableObject {
           if (p.chosen.length >= p.need) this.placeCloud(); else this.broadcast();
         }
         break;
+      case "setup": // the host changes the game while waiting for the friend
+        if (slot === 0 && this.canSetup()) {
+          this.applySetup(m);
+          this.broadcast();
+          for (const other of this.invited) this.sendInvite(other);
+        }
+        break;
       case "rematch":
-        if (this.phase === "over") {
+        if (this.phase === "over" && (!this.ranked || (this.ranked.friend && this.ranked.result))) {
           this.rematch[slot] = true;
-          if (this.rematch[0] && this.rematch[1]) this.startGame();
+          if (this.rematch[0] && this.rematch[1]) {
+            // a friendly ranked rematch is a new match on the ladder
+            const r = this.ranked;
+            if (r) this.ranked = this.friendMatch(r.players.map((p) => p.sub), r.result.map((x) => x.elo));
+            this.startGame();
+          }
           else this.broadcast();
         }
         break;
     }
+  }
+
+  // ---- friend rooms: the host picks the board and casual / ranked ----
+  canSetup() { return this.phase === "waiting" && !this.ranked && !this.bot; }
+
+  applySetup(m) {
+    this.size = m.size === 16 ? 16 : 9;
+    this.wantRanked = !!m.rank && !!this.players[0].sub; // ranked needs a signed-in host
+  }
+
+  // Tell a friend what they are about to join. If it is no longer ranked, their page joins right away.
+  sendInvite(ws) {
+    try { ws.send(JSON.stringify({ t: "invite", host: this.players[0].name, size: this.size, ranked: this.wantRanked })); } catch {}
+  }
+
+  friendMatch(subs, elos) {
+    return { id: crypto.randomUUID(), friend: true, players: subs.map((sub, s) => ({ sub, elo: elos[s] })) };
+  }
+
+  // The friend accepted a ranked battle: check both accounts, then seat them and start.
+  async joinRanked(ws, m, user) {
+    const host = this.players[0];
+    const reply = (t) => { try { ws.send(JSON.stringify({ t })); } catch {} };
+    if (!user) return reply("signin");
+    if (user.sub === host.sub) return reply("selfplay");
+    // the ranked clock never pauses, so wait until the host is really there
+    if (!host.ws) { this.accepted = { ws, m, user }; return reply("hostaway"); }
+    const ladder = this.env.LADDER.get(this.env.LADDER.idFromName("global"));
+    const subs = [host.sub, user.sub];
+    const elos = await (await ladder.fetch("https://ladder/ratings", { method: "POST", body: JSON.stringify({ subs }) })).json();
+    // things may have changed while we asked
+    if (ws.readyState > 1) return;
+    if (this.players[1]) return reply("full");
+    if (!this.wantRanked || m.accept !== this.size) return this.sendInvite(ws);
+    if (!host.ws) { this.accepted = { ws, m, user }; return reply("hostaway"); }
+    this.invited.delete(ws);
+    this.players[1] = { token: String(m.token).slice(0, 64), name: cleanName(user.name), ws, sub: user.sub };
+    this.slotOf.set(ws, 1);
+    this.ranked = this.friendMatch(subs, elos);
+    this.startGame();
+  }
+
+  // A ranked opponent who never shows up: nobody gains or loses anything.
+  cancelIfEmpty() {
+    if (this.phase !== "waiting") return;
+    for (const p of this.players) {
+      if (p && p.ws) { try { p.ws.send(JSON.stringify({ t: "cancelled" })); } catch {} }
+    }
+  }
+
+  // Tell the Ladder who won, then show the new ratings.
+  async report(winner) {
+    const ranked = this.ranked;
+    const ladder = this.env.LADDER.get(this.env.LADDER.idFromName("global"));
+    const res = await ladder.fetch("https://ladder/result", {
+      method: "POST",
+      body: JSON.stringify({ id: ranked.id, winner, subs: ranked.players.map((p) => p.sub), names: this.players.map((p) => p.name) }),
+    });
+    ranked.result = await res.json();
+    this.broadcast();
   }
 
   hello(ws, m, user) {
@@ -197,22 +287,38 @@ export class Room extends DurableObject {
       if (name) p.name = name;
       if (user) p.sub = user.sub;
       this.misses[slot] = 0;
+      if (slot === 0 && this.canSetup() && m.size) this.applySetup(m);
     } else {
       slot = this.players.findIndex((p) => !p);
+      if (slot === 1 && this.wantRanked && this.canSetup()) {
+        this.invited.add(ws);
+        return m.accept ? this.joinRanked(ws, m, user) : this.sendInvite(ws);
+      }
+      // ranked rooms only let in the two matched accounts, each in its own seat
+      if (this.ranked) slot = this.ranked.players.findIndex((p, s) => user && p.sub === user.sub && !this.players[s]);
       if (slot < 0) {
         try { ws.send(JSON.stringify({ t: "full" })); ws.close(1000, "full"); } catch {}
         return;
       }
       // `sub` identifies a signed-in player (for a leaderboard later); guests have none
       this.players[slot] = { token, name: name || `Guest${1000 + Math.floor(Math.random() * 9000)}`, ws, sub: user ? user.sub : null };
-      if (slot === 0 && this.phase === "waiting") this.size = m.size === 16 ? 16 : 9;
+      if (slot === 0 && this.phase === "waiting" && !this.ranked) this.applySetup(m);
       // A brand-new room can be created as a game against the computer.
-      if (slot === 0 && !this.players[1] && this.phase === "waiting" && BOTS[m.bot]) {
+      if (slot === 0 && !this.players[1] && this.phase === "waiting" && !this.ranked && BOTS[m.bot]) {
         this.bot = { level: m.bot };
         this.players[1] = { token: "bot-" + crypto.randomUUID(), name: BOTS[m.bot].name, ws: null, bot: true };
       }
     }
     this.slotOf.set(ws, slot);
+    this.invited.delete(ws);
+
+    // a friend accepted while the host was away
+    const waiting = slot === 0 && this.accepted;
+    if (waiting && this.canSetup() && waiting.ws.readyState <= 1) {
+      this.accepted = null;
+      this.broadcast();
+      return this.joinRanked(waiting.ws, waiting.m, waiting.user);
+    }
 
     const ready = (p) => p && (p.ws || p.bot);
     if (this.phase === "waiting" && ready(this.players[0]) && ready(this.players[1])) this.startGame();
@@ -224,6 +330,7 @@ export class Room extends DurableObject {
   }
 
   onClose(ws) {
+    this.invited.delete(ws);
     const slot = this.slotOf.get(ws);
     this.slotOf.delete(ws);
     if (slot === undefined) return;
@@ -383,7 +490,8 @@ export class Room extends DurableObject {
   }
 
   anyConnected() {
-    return this.players.some((p) => p && p.ws);
+    // a ranked clock never pauses, so leaving cannot be used to dodge a loss
+    return !!this.ranked || this.players.some((p) => p && p.ws);
   }
 
   beginTurn() {
@@ -537,6 +645,7 @@ export class Room extends DurableObject {
     this.rematch = [false, false];
     if (this.bot) this.rematch[1] = true; // the bot always accepts a rematch
     this.broadcast();
+    if (this.ranked) this.report(winner).catch((e) => console.error("could not save the result", e));
   }
 
   sendTo(slot, obj) {
@@ -555,6 +664,8 @@ export class Room extends DurableObject {
         connected: this.players.map((p) => !!(p && (p.ws || p.bot))),
         rematch: this.rematch,
         over: this.over,
+        ranked: this.ranked ? { elo: this.ranked.players.map((p) => p.elo), result: this.ranked.result || null, friend: !!this.ranked.friend } : null,
+        setup: { size: this.size, ranked: this.wantRanked, canRank: !!(this.players[0] && this.players[0].sub) },
         seq: g ? g.seq : 0,
       };
       if (g) {

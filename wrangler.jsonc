@@ -7,7 +7,10 @@
   // It is not a secret. Leave it empty and everyone plays as a guest.
   "vars": { "GOOGLE_CLIENT_ID": "905186354668-3uncl3ljbvh5em9psh5spsqismhk6tul.apps.googleusercontent.com" },
   "durable_objects": {
-    "bindings": [{ "name": "ROOM", "class_name": "Room" }]
+    "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "LADDER", "class_name": "Ladder" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Ladder"] }
+  ]
 }
